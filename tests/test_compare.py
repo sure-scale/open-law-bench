@@ -420,3 +420,48 @@ def test_comparison_accumulates_subcent_run_costs(tmp_path, monkeypatch):
     runs = compare.collect_runs()
     [row] = compare._aggregate_across_tasks(runs, tasks)
     assert row["cost"] == pytest.approx(compare._compute_cost("gpt-5.5", 1500, 180))
+
+
+def test_global_rubric_pareto_uses_criterion_pass_rate(monkeypatch):
+    from pathlib import Path
+    from lab_core.evaluation import compare
+
+    calls = []
+
+    def fake_pareto(**kwargs):
+        calls.append(kwargs)
+        return None
+
+    monkeypatch.setattr(compare.charts, "pareto_scatter", fake_pareto)
+    monkeypatch.setattr(compare.charts, "task_heatmap", lambda *a, **k: None)
+    monkeypatch.setattr(compare.charts, "bump_chart", lambda *a, **k: None)
+    monkeypatch.setattr(compare.charts, "radar_plot", lambda *a, **k: None)
+    monkeypatch.setattr(compare.charts, "all_pass_distribution", lambda *a, **k: None)
+    monkeypatch.setattr(compare.charts, "rubric_vs_allpass_bars", lambda *a, **k: None)
+    monkeypatch.setattr(compare.charts.plt, "close", lambda *a, **k: None)
+
+    runs = [
+        {
+            "pretty_label": "Model A",
+            "model": "gpt-5.5",
+            "effort": "medium",
+            "task": "area/task-1",
+            "score": 0.0,
+            "all_pass": False,
+            "all_pass_score": 0.0,
+            "passed": 3,
+            "total_criteria": 4,
+            "criterion_pass_fraction": 0.75,
+            "total_tokens": 100,
+            "wall_clock": 10.0,
+            "cost": 0.05,
+            "doc_coverage": 1,
+            "doc_total": 1,
+        }
+    ]
+    monkeypatch.setattr(compare, "collect_runs", lambda *a, **k: runs)
+    monkeypatch.setattr(compare, "_write_html", lambda **k: Path("out.html"))
+    compare.compare_all(save_images=False)
+    rubric_calls = [c for c in calls if "Rubric score vs." in c["title"]]
+    assert len(rubric_calls) == 2
+    assert all(c["y_field"] == "criterion_pass_rate" for c in rubric_calls)
