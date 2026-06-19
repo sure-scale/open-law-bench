@@ -589,7 +589,9 @@ def score_rubric(
     # Match expected deliverable filenames to actual output files
     if deliverables_map and output_dir.exists():
         actual_files = [
-            f.name for f in output_dir.rglob("*") if _is_under(f, output_root) and f.is_file()
+            f.relative_to(output_dir).as_posix()
+            for f in output_dir.rglob("*")
+            if _is_under(f, output_root) and f.is_file()
         ]
         resolved_map = _match_deliverables(deliverables_map, actual_files, output_dir=output_dir)
     else:

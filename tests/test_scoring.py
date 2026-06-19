@@ -995,3 +995,21 @@ class TestScoringSymlinkContainment:
 
         assert result.score == 1.0
         assert "Real memo." in judge.evaluate_from_file.call_args.kwargs["variables"]["agent_output"]
+
+    def test_nested_deliverable_file_is_loaded(self, tmp_path):
+        """Output-relative POSIX paths should be preserved when loading matched files."""
+        criteria = _make_criteria(1)
+        criteria[0]["deliverables"] = ["memo.md"]
+
+        run_dir = tmp_path / "run"
+        nested_output_dir = run_dir / "output" / "final"
+        nested_output_dir.mkdir(parents=True)
+        (nested_output_dir / "memo.md").write_text("Nested memo content.", encoding="utf-8")
+
+        judge = _mock_judge_all("pass")
+        result = score_rubric(criteria, run_dir, judge, "Test task", parallel=1)
+
+        assert result.score == 1.0
+        agent_output = judge.evaluate_from_file.call_args.kwargs["variables"]["agent_output"]
+        assert "Nested memo content." in agent_output
+        assert "(File not found" not in agent_output

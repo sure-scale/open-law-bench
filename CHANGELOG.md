@@ -54,6 +54,14 @@ maps any entry to the merge commit that introduced it.
 
 # Changes
 
+## 2026-06-19 · PR #88 · [grading]
+`score_rubric()` records output-relative POSIX paths (`f.relative_to(output_dir).as_posix()`)
+instead of bare basenames when discovering deliverables, so files saved inside
+subdirectories under `output/` load cleanly instead of reporting `File not found`.
+Impact: grading, all providers, runs whose deliverables were saved in nested
+directories under `output/`. Those deliverables can now be graded instead of
+failing as missing. No opt-out.
+
 ## 2026-11-29 · PR #237 · [grading]
 `_match_deliverables()` reserves all exact filename matches before running
 single-extension, fuzzy, or LLM fallback matching. Before, a fuzzy or
