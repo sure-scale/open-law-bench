@@ -240,3 +240,31 @@ def test_edit_rejects_empty_old_string():
     )
     assert "old_string is required" in result
     assert sandbox.files["/workspace/draft.md"] == b"hello"
+
+
+class _WriteStubSandbox(StubSandbox):
+    def write_file(self, path: str, content: str) -> None:
+        self.files[path] = content.encode("utf-8")
+
+
+def test_write_normalizes_output_prefix_and_rejects_bare_output():
+    sandbox = _WriteStubSandbox({})
+    executor = _executor(sandbox)
+
+    ok = executor.execute("write", {"file_path": "./output/memo.md", "content": "# Memo\n"})
+    assert ok.endswith("/workspace/output/memo.md")
+    assert sandbox.files["/workspace/output/memo.md"] == b"# Memo\n"
+
+    for bad in ("output", "output/", "./"):
+        err = executor.execute("write", {"file_path": bad, "content": "x"})
+        assert err.startswith("Error:")
+
+
+def test_write_rejects_binary_extensions_and_serialized_chunks():
+    sandbox = _WriteStubSandbox({})
+    executor = _executor(sandbox)
+
+    assert executor.execute("write", {"file_path": "memo.docx", "content": "# hi"}).startswith("Error:")
+    chunked = repr(["# Heading\\n", "Body text that makes this longer than fifty characters overall.\\n"])
+    assert executor.execute("write", {"file_path": "memo.md", "content": chunked}).startswith("Error:")
+    assert not sandbox.files

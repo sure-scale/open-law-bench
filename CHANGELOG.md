@@ -54,6 +54,15 @@ maps any entry to the merge commit that introduced it.
 
 # Changes
 
+## 2026-06-19 · PR #87 · [harness]
+The `write` tool normalizes leading `./` and `output/` prefixes, rejects bare
+`output`/`output/` directory paths, requires string content, refuses binary
+office/PDF extensions, rejects serialized markdown chunk lists, and echoes the
+resolved sandbox path.
+Impact: harness, all providers. Prevents agents from writing raw markdown to
+`.docx`/`.xlsx`/`.pdf` extensions or nesting `output/output/...`. Results are
+otherwise comparable across this line.
+
 ## 2026-11-22 · PR #232 · [harness]
 `agent_loop.py` recognizes Gemini, Mistral, and OpenAI-compatible context
 overflow errors via `_CONTEXT_OVERFLOW_MARKERS` and records them as
