@@ -54,6 +54,15 @@ maps any entry to the merge commit that introduced it.
 
 # Changes
 
+## 2026-07-06 · PR #100 · [grading]
+`Judge` accepts `provider/model` IDs (stripping `anthropic/`, `google/`,
+`openai/`, and `mistral/` case-insensitively and delegating other prefixes to
+`create_adapter`), and `GoogleAdapter.complete_json()` strips
+`additionalProperties` recursively from `response_schema` before calling Gemini.
+Impact: grading, Google judges and provider-prefixed `--judges` IDs. Prefixed
+IDs no longer raise `Unknown judge provider`, and Gemini structured-output
+requests avoid endpoint rejection on `additionalProperties: false`. Fixes #104.
+
 ## 2026-11-22 · PR #230 · [grading]
 The judge accepts a response only when its `verdict` is "pass" or "fail"
 (ignoring case and surrounding whitespace), and retries any other response like

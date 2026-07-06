@@ -87,6 +87,15 @@ def _output_tokens(usage) -> int:
     return (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)
 
 
+def _strip_additional_properties(schema: Any) -> Any:
+    """Return a copy of a JSON schema without `additionalProperties` keys for Gemini."""
+    if isinstance(schema, dict):
+        return {k: _strip_additional_properties(v) for k, v in schema.items() if k != "additionalProperties"}
+    if isinstance(schema, list):
+        return [_strip_additional_properties(item) for item in schema]
+    return schema
+
+
 def _response_metadata(response: types.GenerateContentResponse) -> dict[str, Any]:
     """Return the token counts and finish reason of a Gemini response as `ModelResponse` fields."""
     usage = response.usage_metadata if response.usage_metadata else None
@@ -248,7 +257,7 @@ class GoogleAdapter(ModelAdapter):
             **self._request_kwargs(),
         }
         if json_schema is not None:
-            config_kwargs["response_schema"] = json_schema
+            config_kwargs["response_schema"] = _strip_additional_properties(json_schema)
         response = self.client.models.generate_content(
             model=self.model,
             contents=prompt,

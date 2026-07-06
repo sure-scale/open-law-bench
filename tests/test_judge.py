@@ -260,9 +260,21 @@ def test_only_the_last_request_leaves_out_the_schema(provider: str, request_kwar
 def test_google_judge_keeps_json_mode_when_it_leaves_out_the_schema():
     first, last = _first_and_last_requests("google")
 
-    assert first["config"].pop("response_schema") == _VERDICT_SCHEMA
+    expected_schema = {k: v for k, v in _VERDICT_SCHEMA.items() if k != "additionalProperties"}
+    assert first["config"].pop("response_schema") == expected_schema
     config = {"max_output_tokens": 16384, "response_mime_type": "application/json", "temperature": 0.0}
     assert first == last == {"model": "gemini-2.5-flash", "contents": "Grade this", "config": config}
+
+
+def test_judge_accepts_provider_prefixed_model_ids(monkeypatch):
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    g_judge = Judge("google/gemini-2.5-flash")
+    assert g_judge.model == "gemini-2.5-flash"
+    assert getattr(g_judge.adapter, "max_tokens") == 16384
+    a_judge = Judge("Anthropic/claude-sonnet-4-6")
+    assert a_judge.model == "claude-sonnet-4-6"
+    assert getattr(a_judge.adapter, "max_tokens") == 64000
 
 
 class _TextAdapter(ModelAdapter):

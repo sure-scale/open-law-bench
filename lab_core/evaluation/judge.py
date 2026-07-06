@@ -45,12 +45,26 @@ _JUDGE_ADAPTERS: dict[str, tuple[Callable[..., ModelAdapter], int]] = {
 
 
 def _create_judge_adapter(model: str) -> ModelAdapter:
-    """Create the adapter for a judge model ID, such as 'claude-sonnet-4-6' or 'gpt-5.5'."""
-    provider = bare_model_provider(model.lower())
+    """Create the adapter for a judge model ID, bare or provider-prefixed.
+
+    Examples: 'claude-sonnet-4-6', 'google/gemini-3.1-pro-preview', 'gpt-5.5',
+    or any 'provider/model' supported by `lab_core.harness.run.create_adapter`.
+    """
+    prefix, model_id = model.split("/", 1) if "/" in model else (None, model)
+    if prefix is not None:
+        normalized_prefix = prefix.lower()
+        if normalized_prefix in _JUDGE_ADAPTERS:
+            adapter_class, max_tokens = _JUDGE_ADAPTERS[normalized_prefix]
+            return adapter_class(model_id, max_tokens=max_tokens)
+        from lab_core.harness.run import create_adapter
+
+        return create_adapter(model)
+
+    provider = bare_model_provider(model_id.lower())
     if provider not in _JUDGE_ADAPTERS:
         raise ValueError(f"Unknown judge provider for model: {model!r}")
     adapter_class, max_tokens = _JUDGE_ADAPTERS[provider]
-    return adapter_class(model, max_tokens=max_tokens)
+    return adapter_class(model_id, max_tokens=max_tokens)
 
 
 @dataclass
