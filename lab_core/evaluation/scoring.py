@@ -508,13 +508,20 @@ def _fuzzy_match_filename(expected: str, candidates: list[str]) -> tuple[str | N
     return best_match, best_score
 
 
-def _match_deliverables(deliverables_map: dict, actual_files: list[str], output_dir: Path | None = None) -> dict:
+def _match_deliverables(
+    deliverables_map: dict,
+    actual_files: list[str],
+    output_dir: Path | None = None,
+    judge=None,
+) -> dict:
     """Best-effort match expected deliverable filenames to actual output files.
 
     Returns a new map with the same keys but resolved filenames. A deliverable
     with no match keeps its expected filename.
     """
-    matches = _match_deliverables_with_methods(deliverables_map, actual_files, output_dir=output_dir)
+    matches = _match_deliverables_with_methods(
+        deliverables_map, actual_files, output_dir=output_dir, judge=judge
+    )
     return {name: match["file"] or deliverables_map[name] for name, match in matches.items()}
 
 
@@ -522,6 +529,7 @@ def _match_deliverables_with_methods(
     deliverables_map: dict,
     actual_files: list[str],
     output_dir: Path | None = None,
+    judge=None,
 ) -> dict[str, dict[str, str | None]]:
     """Match expected deliverable filenames to output files, recording how each was found.
 
@@ -577,9 +585,15 @@ def _match_deliverables_with_methods(
     remaining_files = [f for f in actual_files if f not in used and not _is_thread_export(f)]
 
     if unresolved and remaining_files and output_dir:
-        llm_matches = _llm_match_deliverables(unresolved, remaining_files, output_dir)
+        llm_matches = _llm_match_deliverables(unresolved, remaining_files, output_dir, judge=judge)
+        remaining_set = set(remaining_files)
         for name, matched_file in llm_matches.items():
-            if matched_file and matched_file in actual_files:
+            if (
+                name in unresolved
+                and isinstance(matched_file, str)
+                and matched_file in remaining_set
+                and matched_file not in used
+            ):
                 matches[name] = {"file": matched_file, "method": "llm"}
                 used.add(matched_file)
                 print(f"  Matched deliverable '{name}': {deliverables_map[name]} -> {matched_file} (LLM match)")
@@ -600,6 +614,7 @@ def _llm_match_deliverables(
     unresolved: dict[str, str],
     available_files: list[str],
     output_dir: Path,
+    judge=None,
 ) -> dict[str, str | None]:
     """Use an LLM to match unresolved deliverables to available output files.
 
@@ -649,6 +664,18 @@ For each deliverable, provide the matching filename from the available files, or
     }
 
     try:
+        adapter = getattr(judge, "adapter", None)
+        if judge is not None and adapter is not None and hasattr(adapter, "complete_json"):
+            from lab_core.evaluation.judge import Judge
+
+            use_schema = bool(getattr(adapter, "accepts_json_schema", False))
+            response = adapter.complete_json(
+                prompt,
+                output_schema if use_schema else None,
+                "deliverable_matches",
+            )
+            parsed = Judge._parse_json(response.text)
+            return parsed if isinstance(parsed, dict) else {}
         client = anthropic.Anthropic()
         response = client.messages.create(
             model=_LLM_MATCH_MODEL,
@@ -783,7 +810,9 @@ def score_rubric(
             for f in output_dir.rglob("*")
             if _is_under(f, output_root) and f.is_file()
         ]
-        deliverable_matches = _match_deliverables_with_methods(deliverables_map, actual_files, output_dir=output_dir)
+        deliverable_matches = _match_deliverables_with_methods(
+            deliverables_map, actual_files, output_dir=output_dir, judge=judge
+        )
         resolved_map = {name: match["file"] or name for name, match in deliverable_matches.items()}
     else:
         if deliverables_map:

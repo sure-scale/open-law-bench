@@ -54,6 +54,16 @@ maps any entry to the merge commit that introduced it.
 
 # Changes
 
+## 2026-07-17 · PR #116 · [grading]
+Deliverable fallback matching (`_llm_match_deliverables()`) uses the configured
+`judge.adapter.complete_json()` when a `Judge` with an adapter is supplied,
+instead of always calling Anthropic directly. Accepted LLM matches are also
+restricted to `remaining_files` so an already-matched file cannot be assigned
+twice.
+Impact: grading, non-Anthropic judge runs with unresolved deliverable filenames.
+Previously, LLM matching silently failed without `ANTHROPIC_API_KEY` or could
+reuse an already-assigned file; results on affected runs can shift. No opt-out.
+
 ## 2026-11-04 · PR #212 · [grading]
 `.docx` text lists the header, footer, and watermark text of the parts that the
 document's sections use, in a "Headers and footers" section before the margin

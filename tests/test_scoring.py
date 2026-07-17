@@ -1092,6 +1092,49 @@ class TestScoringSymlinkContainment:
         assert "Nested memo content." in agent_output
         assert "(File not found" not in agent_output
 
+    def test_llm_matcher_uses_configured_judge_and_rejects_used_files(self, tmp_path, monkeypatch):
+        """When a Judge with an adapter is supplied, LLM deliverable matching uses it
+        and refuses to assign files outside remaining_files."""
+        output_dir = tmp_path / "output"
+        output_dir.mkdir()
+        (output_dir / "exact.md").write_text("exact", encoding="utf-8")
+        (output_dir / "alt.md").write_text("alt", encoding="utf-8")
+        (output_dir / "other.md").write_text("other", encoding="utf-8")
+
+        class _FakeResponse:
+            text = '{"memo.docx": "alt.md", "summary.docx": "exact.md"}'
+
+        calls = []
+
+        class _FakeAdapter:
+            accepts_json_schema = True
+
+            def complete_json(self, prompt, json_schema=None, schema_name="reply"):
+                calls.append((prompt, json_schema, schema_name))
+                return _FakeResponse()
+
+        class _FakeJudge:
+            adapter = _FakeAdapter()
+
+        # Refuse Anthropic fallback if called.
+        monkeypatch.setattr(
+            "lab_core.evaluation.scoring.anthropic.Anthropic",
+            lambda: (_ for _ in ()).throw(AssertionError("should not call Anthropic directly")),
+        )
+
+        # Neither .docx exists and there are two unused .md files, so LLM matching runs.
+        matches = _match_deliverables_with_methods(
+            {"exact.md": "exact.md", "memo.docx": "memo.docx", "summary.docx": "summary.docx"},
+            ["exact.md", "alt.md", "other.md"],
+            output_dir=output_dir,
+            judge=_FakeJudge(),
+        )
+        assert calls and calls[0][2] == "deliverable_matches"
+        assert matches["exact.md"] == {"file": "exact.md", "method": "exact"}
+        assert matches["memo.docx"] == {"file": "alt.md", "method": "llm"}
+        # exact.md is already used, so it must NOT be reassigned to summary.docx.
+        assert matches["summary.docx"] == {"file": None, "method": "missing"}
+
 
 # ── Word Header and Footer Tests ─────────────────────────────────────
 
