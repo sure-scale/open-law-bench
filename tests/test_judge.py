@@ -315,6 +315,17 @@ class TestJudgeWithAnyAdapter:
         assert len(adapter.requests) == 1
         assert judge.usage == JudgeUsage()
 
+    def test_parse_json_handles_unbalanced_braces_in_strings(self):
+        text = 'Sure: {"reasoning": "clause {A references X without closing brace", "verdict": "pass"}'
+        assert Judge._parse_json(text) == {
+            "reasoning": "clause {A references X without closing brace",
+            "verdict": "pass",
+        }
+        assert Judge._parse_json('```json\n["not", "an", "object"]\n``` {"verdict": "fail", "reasoning": "ok"}') == {
+            "verdict": "fail",
+            "reasoning": "ok",
+        }
+
     def test_temperature_argument_applies_to_one_call(self):
         reply = ModelResponse(message={}, text=_VERDICT_JSON)
         adapter = _TextAdapter([reply, reply])

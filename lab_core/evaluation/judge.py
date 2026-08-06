@@ -150,29 +150,26 @@ class Judge:
 
     @staticmethod
     def _parse_json(text: str) -> dict:
-        """Extract JSON from model response, handling markdown fences."""
+        """Extract a JSON object from model response, handling markdown fences."""
         # Try to find JSON in code fences first
         match = re.search(r"```(?:json)?\s*\n?(.*?)\n?```", text, re.DOTALL)
         if match:
             try:
-                return json.loads(match.group(1).strip())
+                parsed = json.loads(match.group(1).strip())
+                if isinstance(parsed, dict):
+                    return parsed
             except json.JSONDecodeError:
-                pass  # Fall through to brace matching
+                pass  # Fall through to raw_decode scan
 
-        # Try to find a JSON object by matching balanced braces
+        # Scan for the first valid JSON object (handles braces inside JSON strings).
+        decoder = json.JSONDecoder()
         for i, ch in enumerate(text):
-            if ch == '{':
-                depth = 0
-                for j in range(i, len(text)):
-                    if text[j] == '{':
-                        depth += 1
-                    elif text[j] == '}':
-                        depth -= 1
-                    if depth == 0:
-                        try:
-                            return json.loads(text[i:j + 1])
-                        except json.JSONDecodeError:
-                            break  # Try next opening brace
-                        break
+            if ch == "{":
+                try:
+                    parsed, _ = decoder.raw_decode(text, i)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(parsed, dict):
+                    return parsed
 
         raise ValueError(f"No JSON found in judge response: {text[:200]}")

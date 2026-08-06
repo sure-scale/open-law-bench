@@ -54,6 +54,15 @@ maps any entry to the merge commit that introduced it.
 
 # Changes
 
+## 2026-08-06 · PR #137 · [grading]
+`Judge._parse_json()` uses `json.JSONDecoder().raw_decode()` and requires a
+JSON object (`dict`) instead of counting raw `{`/`}` characters. Before, an
+unbalanced brace inside a quoted `reasoning` string caused valid verdicts to
+fail JSON extraction.
+Impact: grading, all providers. Valid JSON verdicts whose reasoning text
+contains unmatched braces now parse cleanly instead of triggering retries or
+errors. Fixes #136.
+
 ## 2026-07-17 · PR #116 · [grading]
 Deliverable fallback matching (`_llm_match_deliverables()`) uses the configured
 `judge.adapter.complete_json()` when a `Judge` with an adapter is supplied,
