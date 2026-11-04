@@ -54,6 +54,13 @@ maps any entry to the merge commit that introduced it.
 
 # Changes
 
+## 2026-11-04 · PR #211 · [grading]
+`scores.json` records which output file was graded for each expected
+deliverable and how it was matched, in a new `deliverable_matches` field;
+substitutions were printed to the console only.
+Impact: none expected. Matching, judge inputs and verdicts are unchanged, so
+results across this line are comparable.
+
 ## 2026-06-19 · PR #88 · [grading]
 `score_rubric()` records output-relative POSIX paths (`f.relative_to(output_dir).as_posix()`)
 instead of bare basenames when discovering deliverables, so files saved inside
