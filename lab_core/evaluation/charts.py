@@ -567,6 +567,8 @@ def rubric_vs_allpass_bars(
         )
         for i in available:
             value = values[i]
+            if value is None:
+                continue
             ax.text(
                 i + offset,
                 value + 0.01,
