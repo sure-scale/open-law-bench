@@ -54,6 +54,14 @@ maps any entry to the merge commit that introduced it.
 
 # Changes
 
+## 2026-11-22 · PR #232 · [harness]
+`agent_loop.py` recognizes Gemini, Mistral, and OpenAI-compatible context
+overflow errors via `_CONTEXT_OVERFLOW_MARKERS` and records them as
+`context_overflow` instead of crashing before writing `metrics.json`.
+Impact: harness, Gemini/Mistral/OpenAI-compatible runs hitting the context
+limit. Those runs now terminate with `stop_reason: "context_overflow"` and
+write `metrics.json` cleanly. Results are otherwise comparable across this line.
+
 ## 2026-11-22 · PR #233 · [harness]
 The `edit` tool rejects an empty `old_string` with an error instead of passing
 `""` to `str.replace()`. Before, `replace_all=True` inserted `new_string` at
