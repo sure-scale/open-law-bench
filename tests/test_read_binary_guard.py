@@ -230,3 +230,13 @@ def test_read_failures_come_back_as_before(error: Exception, message: str):
     sandbox = StubSandbox({"/workspace/drafts": error})
 
     assert _executor(sandbox).execute("read", {"file_path": "drafts"}) == message
+
+
+def test_edit_rejects_empty_old_string():
+    sandbox = StubSandbox({"/workspace/draft.md": b"hello"})
+    result = _executor(sandbox).execute(
+        "edit",
+        {"file_path": "draft.md", "old_string": "", "new_string": "X", "replace_all": True},
+    )
+    assert "old_string is required" in result
+    assert sandbox.files["/workspace/draft.md"] == b"hello"

@@ -54,6 +54,13 @@ maps any entry to the merge commit that introduced it.
 
 # Changes
 
+## 2026-11-22 · PR #233 · [harness]
+The `edit` tool rejects an empty `old_string` with an error instead of passing
+`""` to `str.replace()`. Before, `replace_all=True` inserted `new_string` at
+every character boundary and silently corrupted the file.
+Impact: harness, all providers, only calls to `edit` with `old_string=""`.
+Results are otherwise comparable across this line.
+
 ## 2026-07-06 · PR #100 · [grading]
 `Judge` accepts `provider/model` IDs (stripping `anthropic/`, `google/`,
 `openai/`, and `mistral/` case-insensitively and delegating other prefixes to
