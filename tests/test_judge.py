@@ -326,6 +326,39 @@ class TestJudgeWithAnyAdapter:
             "reasoning": "ok",
         }
 
+    @pytest.mark.parametrize(
+        "text",
+        [
+            '{"reasoning": "unclear", "verdict": "partial"}',
+            '{"reasoning": "no verdict key"}',
+            '{"reasoning": "null verdict", "verdict": null}',
+            '```json\n["pass"]\n```',
+        ],
+    )
+    def test_response_without_pass_fail_verdict_is_retried(self, text: str):
+        adapter = _TextAdapter([
+            ModelResponse(message={}, text=text),
+            ModelResponse(message={}, text=_VERDICT_JSON),
+        ])
+        judge = Judge(adapter)
+        assert judge.evaluate("Grade this", {})["verdict"] == "pass"
+        assert len(adapter.requests) == 2
+
+    def test_raises_when_every_attempt_lacks_a_verdict(self):
+        bad = '{"reasoning": "unclear", "verdict": "partial"}'
+        adapter = _TextAdapter([
+            ModelResponse(message={}, text=bad),
+            ModelResponse(message={}, text=bad),
+        ])
+        judge = Judge(adapter)
+        with pytest.raises(ValueError, match="no pass/fail verdict: 'partial'"):
+            judge.evaluate("Grade this", {})
+
+    def test_verdict_is_normalized_to_lowercase(self):
+        adapter = _TextAdapter([ModelResponse(message={}, text='{"reasoning": "ok", "verdict": " PASS "}')])
+        judge = Judge(adapter)
+        assert judge.evaluate("Grade this", {}) == {"reasoning": "ok", "verdict": "pass"}
+
     def test_temperature_argument_applies_to_one_call(self):
         reply = ModelResponse(message={}, text=_VERDICT_JSON)
         adapter = _TextAdapter([reply, reply])
