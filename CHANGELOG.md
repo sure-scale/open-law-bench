@@ -54,6 +54,16 @@ maps any entry to the merge commit that introduced it.
 
 # Changes
 
+## 2026-11-29 · PR #237 · [grading]
+`_match_deliverables()` reserves all exact filename matches before running
+single-extension, fuzzy, or LLM fallback matching. Before, a fuzzy or
+single-extension match could consume another deliverable's exact file depending
+on dictionary iteration order.
+Impact: grading, all providers, multi-deliverable tasks where one expected
+file is missing or renamed. Previously mis-assigned deliverables can now match
+their intended file; results across this line are not strictly comparable on
+those runs. No opt-out.
+
 ## 2026-12-23 · PR #264 · [grading]
 The judge sees two kinds of `.docx` text that pandoc leaves out: title,
 subtitle, author, date and abstract paragraphs at the start of the document, and
