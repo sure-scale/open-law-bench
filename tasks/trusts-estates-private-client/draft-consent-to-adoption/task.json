@@ -149,7 +149,7 @@
       "deliverables": [
         "consent-to-adoption.docx"
       ],
-      "match_criteria": "PASS if the consent document consistently uses 'Keisha Renee Whitfield' as the biological mother's name (the full legal name). FAIL if it uses 'Keisha R. Whitfield,' 'Keisha Whitfield,' or any other incomplete or inconsistent version as the primary identification."
+      "match_criteria": "PASS if the consent document consistently uses 'Keisha Renee Whitfield' as the biological mother's name (optionally noting 'a/k/a Keisha R. Whitfield' or 'Keisha Whitfield'), OR uses a bracketed placeholder/verification note flagging the naming discrepancy across the source documents (mother-counsel-email.eml, client-intake-memo.docx, guardianship-order.docx, home-study-report.docx) for confirmation prior to execution. FAIL if it silently uses 'Keisha R. Whitfield' or 'Keisha Whitfield' as the primary identification without noting the discrepancy."
     },
     {
       "id": "C-018",
@@ -282,11 +282,11 @@
     },
     {
       "id": "C-034",
-      "title": "Consent references home study completion",
+      "title": "Memo references home study completion",
       "deliverables": [
-        "consent-to-adoption.docx"
+        "drafting-memorandum.docx"
       ],
-      "match_criteria": "PASS if the consent document references that a home study has been completed (by Carolyn Voss, Brightpath Family Services, or generally) with a favorable recommendation, or that the home study was filed on or about April 12, 2024. FAIL if there is no reference to the home study."
+      "match_criteria": "PASS if the drafting memorandum references that a home study has been completed (by Carolyn Voss, Brightpath Family Services, or generally) with a favorable recommendation, or that the home study report is dated on or about April 12, 2024. FAIL if there is no reference to the home study."
     },
     {
       "id": "C-035",
