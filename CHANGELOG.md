@@ -67,6 +67,15 @@ Criteria on those files can change in either direction, so their results are not
 comparable across this line. Other `.docx` files read byte-identically, so other
 results are comparable. No opt-out.
 
+## 2026-12-13 · PR #247 · [grading]
+Host-side rubric scoring ignores symlinks under `output/` whose resolved target
+escapes the run's `output/` directory across deliverable discovery, loading,
+LLM-matcher previews, full-output fallback, and the pandoc `.docx` check.
+Before, a symlink created inside the container could point at host files such
+as `task.json` or `.env` and be read into the judge prompt on the host.
+Impact: none expected for normal runs; results remain comparable across this
+line.
+
 ## 2026-12-07 · PR #242 · [adapter]
 The Gemini adapter sends `--reasoning` as `thinking_config.thinking_level`,
 with thought summaries on, and maps `xhigh` to `XHIGH`. Before, it attached
