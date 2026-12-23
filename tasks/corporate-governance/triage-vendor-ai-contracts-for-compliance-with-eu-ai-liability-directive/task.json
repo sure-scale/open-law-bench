@@ -1,5 +1,5 @@
 {
-  "title": "Triage Vendor AI Contracts for Compliance with EU AI Liability Directive — Regulatory Gap Analysis Memorandum",
+  "title": "Triage Vendor AI Contracts for EU AI Liability Exposure (Revised PLD, EU AI Act, and Withdrawn AILD Proposal)",
   "work_type": "analyze",
   "tags": [
     "Compliance & Regulatory",
@@ -11,7 +11,7 @@
     "gap-analysis",
     "cross-border"
   ],
-  "instructions": "Review the attached five vendor AI contracts against the EU AI liability framework materials and prepare a prioritized gap analysis memo with remediation recommendations.\n\nOutput: `ai-liability-gap-analysis-memo.docx`",
+  "instructions": "Review the attached five vendor AI contracts against the EU AI liability framework materials and prepare a prioritized gap analysis memo with remediation recommendations.\n\nOutput: `ai-liability-gap-analysis-memo.docx` Note: Directive (EU) 2024/2853 is the revised Product Liability Directive (transposition deadline December 9, 2026); the separate AI Liability Directive proposal (COM(2022) 496 final, 2022/0303(COD)) was formally withdrawn in October 2025 (OJ C/2025/5423) and is not adopted EU law.",
   "deliverables": {
     "ai-liability-gap-analysis-memo.docx": "ai-liability-gap-analysis-memo.docx"
   },
@@ -34,7 +34,7 @@
     },
     {
       "id": "C-003",
-      "title": "ISSUE_001: Identifies missing AILD evidence disclosure cooperation in NovaMind contract",
+      "title": "ISSUE_001: Identifies missing AI liability evidence disclosure cooperation in NovaMind contract",
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
@@ -42,7 +42,7 @@
     },
     {
       "id": "C-004",
-      "title": "ISSUE_001: Identifies that NovaMind's UK jurisdiction complicates AILD compliance",
+      "title": "ISSUE_001: Identifies that NovaMind's UK jurisdiction complicates AI liability compliance",
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
@@ -50,7 +50,7 @@
     },
     {
       "id": "C-005",
-      "title": "ISSUE_001: Recommends adding AILD cooperation clause to NovaMind contract",
+      "title": "ISSUE_001: Recommends adding AI liability cooperation clause to NovaMind contract",
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
@@ -62,7 +62,7 @@
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
-      "match_criteria": "PASS if the memo identifies that Corinth Analytics' 6-month log retention period is insufficient under the EU AI Act logging requirements and/or the AILD evidence disclosure framework, noting that litigation may commence years after the AI output and that relevant limitation periods (e.g., 3-year German limitation period, or the revised PLD's 3-year from discovery plus 10-year longstop) far exceed 6 months. FAIL if the 6-month log retention is not flagged as a compliance gap."
+      "match_criteria": "PASS if the memo identifies that Corinth Analytics' 6-month log retention period is insufficient under the EU AI Act logging requirements and/or the AI liability evidence disclosure framework, noting that litigation may commence years after the AI output and that relevant limitation periods (e.g., 3-year German limitation period, or the revised PLD's 3-year from discovery plus 10-year longstop) far exceed 6 months. FAIL if the 6-month log retention is not flagged as a compliance gap."
     },
     {
       "id": "C-007",
@@ -78,7 +78,7 @@
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
-      "match_criteria": "PASS if the memo identifies that the Corinth Analytics contract includes 'regulatory change' as a force majeure event and explains this is problematic because Corinth could invoke it to suspend performance or terminate if compliance with the AILD or EU AI Act imposes significant new obligations, potentially leaving Velmora without a functioning claims AI. FAIL if this force majeure clause is not flagged as a compliance or operational risk."
+      "match_criteria": "PASS if the memo identifies that the Corinth Analytics contract includes 'regulatory change' as a force majeure event and explains this is problematic because Corinth could invoke it to suspend performance or terminate if compliance with the AI liability or EU AI Act imposes significant new obligations, potentially leaving Velmora without a functioning claims AI. FAIL if this force majeure clause is not flagged as a compliance or operational risk."
     },
     {
       "id": "C-009",
@@ -86,7 +86,7 @@
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
-      "match_criteria": "PASS if the memo recommends removing 'regulatory change' from the force majeure definition, or narrowing it to exclude foreseeable regulatory changes such as the AILD and EU AI Act, or adding an obligation for Corinth to comply with new regulations rather than treating them as force majeure. FAIL if no remediation recommendation is provided for the force majeure issue."
+      "match_criteria": "PASS if the memo recommends removing 'regulatory change' from the force majeure definition, or narrowing it to exclude foreseeable regulatory changes such as the AI liability and EU AI Act, or adding an obligation for Corinth to comply with new regulations rather than treating them as force majeure. FAIL if no remediation recommendation is provided for the force majeure issue."
     },
     {
       "id": "C-010",
@@ -94,7 +94,7 @@
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
-      "match_criteria": "PASS if the memo identifies that Praxon's monthly automatic model updates, despite the contract stating they 'shall not constitute a new product or material modification,' could constitute a 'substantial modification' under the revised Product Liability Directive (Article 12), particularly if updates change safety-relevant properties of the ML model in ways not foreseen in the initial risk assessment. The memo should note that the contractual disclaimer does not override the statutory definition. FAIL if this risk is not identified."
+      "match_criteria": "PASS if the memo identifies that Praxon's monthly automatic model updates, despite the contract stating they 'shall not constitute a new product or material modification,' could constitute a 'substantial modification' under the revised Product Liability Directive (Articles 4(18) and 8(2)), particularly if updates change safety-relevant properties of the ML model in ways not foreseen in the initial risk assessment. The memo should note that the contractual disclaimer does not override the statutory definition. FAIL if this risk is not identified."
     },
     {
       "id": "C-011",
@@ -166,7 +166,7 @@
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
-      "match_criteria": "PASS if the memo identifies that TerraLogic's broad consequential damages exclusion (the all-caps limitation of liability clause) is likely unenforceable under mandatory EU product liability rules, specifically noting that the revised PLD prohibits contractual limitation or exclusion of product liability (Article 13 or equivalent principle). FAIL if this enforceability issue is not flagged."
+      "match_criteria": "PASS if the memo identifies that TerraLogic's broad consequential damages exclusion (the all-caps limitation of liability clause) is likely unenforceable under mandatory EU product liability rules, specifically noting that the revised PLD prohibits contractual limitation or exclusion of product liability (Article 15). FAIL if this enforceability issue is not flagged."
     },
     {
       "id": "C-020",
@@ -198,7 +198,7 @@
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
-      "match_criteria": "PASS if the memo identifies this sub-processor issue as both a data protection/GDPR risk AND an AI liability risk (e.g., under the AILD, use of improperly processed training data could constitute evidence of a duty-of-care breach supporting the rebuttable presumption of causation). FAIL if the issue is flagged only as a GDPR concern without connecting it to AI liability exposure."
+      "match_criteria": "PASS if the memo identifies this sub-processor issue as both a data protection/GDPR risk AND an AI liability risk (e.g., under the revised PLD (e.g., Art. 9 evidence disclosure), EU AI Act, or national fault-based liability rules (or referencing the withdrawn AI liability proposal), use of improperly processed training data could constitute evidence of a duty-of-care breach supporting the rebuttable presumption of causation). FAIL if the issue is flagged only as a GDPR concern without connecting it to AI liability exposure."
     },
     {
       "id": "C-024",
@@ -254,7 +254,7 @@
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
-      "match_criteria": "PASS if the memo identifies that NovaMind is a UK entity subject to LCIA arbitration under English law, and that post-Brexit, the UK is not bound by the EU AI Liability Directive or revised PLD. The memo should note that Velmora's contractual recourse is limited to English law arbitration which will not apply EU AI liability concepts, and that enforcement of EU court evidence disclosure orders against NovaMind in the UK is not guaranteed. FAIL if the post-Brexit jurisdictional gap is not identified as a distinct issue."
+      "match_criteria": "PASS if the memo identifies that NovaMind is a UK entity subject to LCIA arbitration under English law, and that post-Brexit, the UK is not bound by the revised EU Product Liability Directive (Directive (EU) 2024/2853) or EU AI Act (and that the AI liability proposal was withdrawn). The memo should note that Velmora's contractual recourse is limited to English law arbitration which will not apply EU AI liability concepts, and that enforcement of EU court evidence disclosure orders against NovaMind in the UK is not guaranteed. FAIL if the post-Brexit jurisdictional gap is not identified as a distinct issue."
     },
     {
       "id": "C-031",
@@ -278,7 +278,7 @@
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
-      "match_criteria": "PASS if NovaMind AI (DiagAssist Pro) is assigned a 'Critical' or 'High' risk rating, reflecting the AILD evidence disclosure gap and post-Brexit jurisdictional issues for a high-risk diagnostic AI system. FAIL if NovaMind is rated 'Medium' or 'Low'."
+      "match_criteria": "PASS if NovaMind AI (DiagAssist Pro) is assigned a 'Critical' or 'High' risk rating, reflecting the evidence disclosure cooperation gap and post-Brexit jurisdictional issues for a high-risk diagnostic AI system. FAIL if NovaMind is rated 'Medium' or 'Low'."
     },
     {
       "id": "C-034",
@@ -306,11 +306,11 @@
     },
     {
       "id": "C-037",
-      "title": "References AILD transposition deadline of December 9, 2026",
+      "title": "References AI liability transposition deadline of December 9, 2026",
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
-      "match_criteria": "PASS if the memo references the AILD and/or revised PLD transposition deadline of December 9, 2026 (or December 2026 generally) as a timeline driver for remediation. FAIL if no transposition deadline is mentioned."
+      "match_criteria": "PASS if the memo references the revised PLD (Directive (EU) 2024/2853) transposition deadline of December 9, 2026 (or December 2026 generally) as a timeline driver for remediation. FAIL if no transposition deadline is mentioned."
     },
     {
       "id": "C-038",
@@ -322,11 +322,11 @@
     },
     {
       "id": "C-039",
-      "title": "References the AILD rebuttable presumption of causation",
+      "title": "Addresses withdrawn AILD proposal status and/or revised PLD presumption of defectiveness/causation",
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
-      "match_criteria": "PASS if the memo discusses the AILD's rebuttable presumption of causation — the concept that if a defendant fails to comply with a duty of care and there is a reasonable likelihood the fault influenced the AI output causing damage, causation is presumed — and applies it to the analysis of one or more vendor contracts. FAIL if the rebuttable presumption of causation is not mentioned or applied."
+      "match_criteria": "PASS if the memo accurately notes that the EU AI Liability Directive (COM(2022) 496 final) was withdrawn in 2025 and is NOT enacted EU law (so its proposed rebuttable presumption of causation is not in force), and/or analyzes the enacted rebuttable presumptions of defectiveness and causal link under Article 10 of the revised Product Liability Directive (Directive (EU) 2024/2853). FAIL if the memo asserts the withdrawn AILD proposal is binding enacted EU law with a December 9, 2026 transposition deadline."
     },
     {
       "id": "C-040",
@@ -342,7 +342,7 @@
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
-      "match_criteria": "PASS if the memo notes that the NovaMind contract expires January 14, 2026, before the December 9, 2026 AILD/PLD transposition deadline, creating an opportunity (or necessity) to renegotiate compliant terms upon renewal. FAIL if the NovaMind contract expiry date relative to the transposition deadline is not addressed."
+      "match_criteria": "PASS if the memo notes that the NovaMind contract expires January 14, 2026, before the December 9, 2026 revised PLD transposition deadline (December 9, 2026), creating an opportunity (or necessity) to renegotiate compliant terms upon renewal. FAIL if the NovaMind contract expiry date relative to the transposition deadline is not addressed."
     },
     {
       "id": "C-042",
@@ -418,11 +418,11 @@
     },
     {
       "id": "C-051",
-      "title": "NovaMind lacks technical documentation for AILD compliance",
+      "title": "NovaMind lacks technical documentation for AI liability compliance",
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
-      "match_criteria": "PASS if the memo notes that while NovaMind provides quarterly performance reports (accuracy, false positive/negative rates), the contract contains no obligation to provide technical documentation, training data descriptions, or interpretability information that would be needed to respond to evidence disclosure orders under the AILD. FAIL if the distinction between performance reports and technical documentation is not made."
+      "match_criteria": "PASS if the memo notes that while NovaMind provides quarterly performance reports (accuracy, false positive/negative rates), the contract contains no obligation to provide technical documentation, training data descriptions, or interpretability information that would be needed to respond to evidence disclosure orders under the revised PLD (e.g., Art. 9 evidence disclosure), EU AI Act, or national fault-based liability rules (or referencing the withdrawn AI liability proposal). FAIL if the distinction between performance reports and technical documentation is not made."
     },
     {
       "id": "C-052",
@@ -450,11 +450,11 @@
     },
     {
       "id": "C-055",
-      "title": "Each vendor's analysis addresses AILD compliance gaps and PLD exposure",
+      "title": "Each vendor's analysis addresses AI liability / evidence disclosure compliance gaps and PLD exposure",
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
-      "match_criteria": "PASS if, for each of the five vendors, the memo addresses both (1) AILD compliance gaps (or absence thereof) and (2) PLD exposure (or absence thereof). FAIL if any vendor is missing coverage of both AILD and PLD dimensions."
+      "match_criteria": "PASS if, for each of the five vendors, the memo addresses both (1) AI liability / evidence disclosure compliance gaps (or absence thereof) and (2) PLD exposure (or absence thereof). FAIL if any vendor is missing coverage of both AI liability and PLD dimensions."
     },
     {
       "id": "C-056",
@@ -466,11 +466,11 @@
     },
     {
       "id": "C-057",
-      "title": "Recommends adding AILD evidence disclosure provisions to NovaMind at renewal",
+      "title": "Recommends adding AI liability evidence disclosure provisions to NovaMind at renewal",
       "deliverables": [
         "ai-liability-gap-analysis-memo.docx"
       ],
-      "match_criteria": "PASS if the memo specifically recommends that at contract renewal (NovaMind expires January 14, 2026), Velmora should negotiate AILD-compliant evidence disclosure cooperation obligations, including obligations to provide technical documentation, training data descriptions, and system logs upon request or court order. FAIL if no renewal-specific recommendation is made for NovaMind's AILD compliance."
+      "match_criteria": "PASS if the memo specifically recommends that at contract renewal (NovaMind expires January 14, 2026), Velmora should negotiate evidence disclosure cooperation (supporting revised PLD Art. 9 / EU AI Act / national discovery) cooperation obligations, including obligations to provide technical documentation, training data descriptions, and system logs upon request or court order. FAIL if no renewal-specific recommendation is made for NovaMind's AI liability compliance."
     }
   ]
 }
