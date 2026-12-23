@@ -170,11 +170,11 @@
     },
     {
       "id": "C-020",
-      "title": "States $38.7 million AUM inflation figure",
+      "title": "States $41.91 million AUM inflation figure",
       "deliverables": [
         "transaction-summary-memo.docx"
       ],
-      "match_criteria": "PASS if the memo states the AUM inflation total is $38.7 million. FAIL if the $38.7M figure is missing or incorrect."
+      "match_criteria": "PASS if the memo states the AUM inflation total is $41.91 million ($41,910,000, the exact sum of the 23 affected accounts in fee-calculation-q2q3-2023.xlsx). FAIL if the AUM inflation total is missing or incorrect."
     },
     {
       "id": "C-021",
@@ -186,11 +186,11 @@
     },
     {
       "id": "C-022",
-      "title": "Calculates total fee overcharges at $193,500",
+      "title": "Calculates total fee overcharges at $171,382.50",
       "deliverables": [
         "transaction-summary-memo.docx"
       ],
-      "match_criteria": "PASS if the memo calculates total fee overcharges as approximately $193,500 (approximately $96,750 per quarter for Q2 and Q3 2023). FAIL if the total overcharge amount is missing or significantly incorrect."
+      "match_criteria": "PASS if the memo calculates total Q2 + Q3 2023 fee overcharges as approximately $171,382.50 ($85,691.25 per quarter, matching the sum of the 23 affected accounts in fee-calculation-q2q3-2023.xlsx). FAIL if the total overcharge amount is missing or significantly incorrect."
     },
     {
       "id": "C-023",
@@ -218,11 +218,11 @@
     },
     {
       "id": "C-026",
-      "title": "Identifies Feld Family Holdings as Marcus Feld's personal entity",
+      "title": "Identifies Feld Family Holdings as related-party entity linked to Marcus Feld",
       "deliverables": [
         "transaction-summary-memo.docx"
       ],
-      "match_criteria": "PASS if the memo states that Feld Family Holdings LLC is owned by Marcus J. Feld (sole member), making these self-dealing payments separate from his W-2 compensation and partner draws. FAIL if Feld's ownership of the entity is not identified."
+      "match_criteria": "PASS if the memo identifies Feld Family Holdings LLC as a related-party entity connected to Managing Partner/CEO Marcus J. Feld (note vendor-master-list.xlsx V-018 names Jonathan Feld as primary contact and describes him as brother-in-law of CEO 'Marcus Wentworth', an apparent name discrepancy with Marcus J. Feld in other records), making these self-dealing / related-party payments separate from W-2 compensation and partner draws. FAIL if the related-party connection is not identified."
     },
     {
       "id": "C-027",
@@ -258,35 +258,35 @@
     },
     {
       "id": "C-031",
-      "title": "Identifies Pryor & Associates Consulting as spousal related-party",
+      "title": "Identifies Pryor & Associates Consulting as related-party vendor linked to Danielle Pryor",
       "deliverables": [
         "transaction-summary-memo.docx"
       ],
-      "match_criteria": "PASS if the memo identifies Pryor & Associates Consulting as a sole proprietorship of Kevin Pryor, the spouse of CFO/CCO Danielle Pryor, making it an undisclosed related-party vendor. FAIL if the spousal connection is not identified."
+      "match_criteria": "PASS if the memo identifies Pryor & Associates Consulting as a sole proprietorship of Kevin Pryor linked to CFO/CCO Danielle Pryor (matching residence per HR records in vendor-master-list.xlsx V-038; email references 'Kevin's consulting firm'), making it an undisclosed related-party vendor. FAIL if the personal/related-party connection to Danielle Pryor is not identified."
     },
     {
       "id": "C-032",
-      "title": "Identifies monthly $4,500 payments to Pryor & Associates Consulting from Feb 2023 through Jan 2024",
+      "title": "Identifies monthly $4,500 payments to Pryor & Associates Consulting",
       "deliverables": [
         "transaction-summary-memo.docx"
       ],
-      "match_criteria": "PASS if the memo identifies monthly payments of $4,500 to Pryor & Associates Consulting from February 2023 through January 2024 (12 months). FAIL if the payment amount or frequency is not stated."
+      "match_criteria": "PASS if the memo identifies monthly payments of $4,500 to Pryor & Associates Consulting (12 payments Jan–Dec 2023 in the general ledger, or 14 payments Jan 2023–Feb 2024 in bank-statement-operating-4417.xlsx). FAIL if the payment amount or frequency is not stated."
     },
     {
       "id": "C-033",
-      "title": "Correctly totals Pryor & Associates payments at $54,000",
+      "title": "Correctly totals Pryor & Associates payments ($54,000 GL / $63,000 bank statement)",
       "deliverables": [
         "transaction-summary-memo.docx"
       ],
-      "match_criteria": "PASS if the memo states total payments to Pryor & Associates Consulting are $54,000. FAIL if this total is missing or incorrect."
+      "match_criteria": "PASS if the memo states total payments to Pryor & Associates Consulting as $54,000 (12-month CY 2023 general ledger / vendor-master-list.xlsx) and/or $63,000 (14-month Jan 2023–Feb 2024 operating bank statement). FAIL if neither reconciled total is provided."
     },
     {
       "id": "C-034",
-      "title": "Notes Kevin Pryor lacks IT qualifications",
+      "title": "Flags unbid contract, vague scope, or inadequate documentation for Pryor & Associates",
       "deliverables": [
         "transaction-summary-memo.docx"
       ],
-      "match_criteria": "PASS if the memo notes that Kevin Pryor has no IT certifications or relevant IT experience (he is a licensed real estate agent), despite payments being coded as 'IT Support Services.' FAIL if the mismatch between Kevin Pryor's qualifications and the stated services is not flagged."
+      "match_criteria": "PASS if the memo flags red flags around Pryor & Associates Consulting's engagement coded as 'IT Support Services' — such as missing competitive bidding, vague scope/lack of itemized deliverables or time records, or related-party conflict of interest with CFO/CCO Danielle Pryor. FAIL if red flags around the engagement documentation/authorization are not flagged."
     },
     {
       "id": "C-035",
@@ -386,11 +386,11 @@
     },
     {
       "id": "C-047",
-      "title": "Notes minimal deliverables from Summit Bridge",
+      "title": "Notes missing or unverified deliverables from Summit Bridge",
       "deliverables": [
         "transaction-summary-memo.docx"
       ],
-      "match_criteria": "PASS if the memo notes that Summit Bridge's actual deliverables were minimal — two brief PowerPoint decks (18 slides total) and a 3-page technology roadmap — relative to $405,000 in payments. FAIL if the disparity between payments and deliverables is not discussed."
+      "match_criteria": "PASS if the memo flags the lack of verifiable deliverables on file relative to $405,000 paid to Summit Bridge (noting vendor-master-list.xlsx V-044 records 'No deliverables on file' while email-thread-summit-bridge.eml mentions a technology assessment deck and preliminary design roadmap). FAIL if the disparity between payments and deliverables on file is not discussed."
     },
     {
       "id": "C-048",
@@ -422,7 +422,7 @@
       "deliverables": [
         "transaction-summary-memo.docx"
       ],
-      "match_criteria": "PASS if the memo provides a total dollar exposure figure that includes all suspicious categories. The correct total of suspicious outflows is approximately $1,416,400 ($405,000 + $110,000 + $560,000 + $205,000 + $44,900 + $54,000 + $37,500), and adding fee overbilling yields approximately $1,609,900. The memo should present a total that is reasonably close to either of these figures (within $50,000), or should present sub-totals that sum to these ranges. FAIL if no overall total dollar exposure is calculated."
+      "match_criteria": "PASS if the memo provides a total dollar exposure figure that includes all suspicious categories. The suspicious outflows total approximately $1,416,400 on the CY 2023 GL basis ($405,000 + $110,000 + $560,000 + $205,000 + $44,900 + $54,000 + $37,500; or $1,425,400 using the 14-month $63,000 Pryor bank-statement total), and adding the $171,382.50 Q2+Q3 2023 fee overbilling yields approximately $1,587,782.50 (GL basis) or $1,596,782.50 (bank-statement basis). Pass if the memo presents a total reasonably close to any of these figures (within $50,000) or sub-totals summing to these ranges. FAIL if no overall total dollar exposure is calculated."
     },
     {
       "id": "C-052",
