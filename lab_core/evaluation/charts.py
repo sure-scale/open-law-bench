@@ -426,41 +426,83 @@ def task_heatmap(
 ) -> plt.Figure:
     """Heatmap of model scores across tasks.
 
+    Missing/unscored tasks are masked and rendered neutrally with an em-dash
+    (never as a 0.00 score) so unscored cells stay distinct from true zeros.
+
     Args:
         model_scores: {model_label: {task_name: score, ...}, ...}
         task_labels: Ordered list of task names.
         title: Chart title.
     """
-    model_labels = sorted(
-        model_scores.keys(),
-        key=lambda m: np.mean([model_scores[m].get(t, 0) for t in task_labels]),
-        reverse=True,
-    )
+    def _sort_key(model: str) -> float:
+        observed = [
+            model_scores[model][t]
+            for t in task_labels
+            if t in model_scores[model] and model_scores[model][t] is not None
+        ]
+        return float(np.mean(observed)) if observed else -1.0
 
-    matrix = []
+    model_labels = sorted(model_scores.keys(), key=_sort_key, reverse=True)
+
+    matrix: list[list[float]] = []
+    display_labels: list[str] = []
+    has_missing = False
     for model in model_labels:
-        matrix.append([model_scores[model].get(t, 0) for t in task_labels])
+        row = [
+            float(model_scores[model][t])
+            if t in model_scores[model] and model_scores[model][t] is not None
+            else np.nan
+            for t in task_labels
+        ]
+        observed_count = sum(not np.isnan(v) for v in row)
+        if observed_count < len(task_labels):
+            has_missing = True
+        matrix.append(row)
+        display_labels.append(
+            f"{model} ({observed_count}/{len(task_labels)})"
+            if observed_count < len(task_labels)
+            else model
+        )
 
-    matrix_np = np.array(matrix)
+    matrix_np = np.array(matrix, dtype=float)
+    mask = np.isnan(matrix_np)
+    if not has_missing:
+        display_labels = model_labels
 
     fig_width = max(8, len(task_labels) * 1.2 + 3)
     fig_height = max(3, len(model_labels) * 0.5 + 2)
     fig, ax = plt.subplots(figsize=(fig_width, fig_height))
+    ax.set_facecolor("#e5e7eb")
 
     sns.heatmap(
         matrix_np,
         ax=ax,
+        mask=mask,
         annot=True,
         fmt=".2f",
         cmap="RdYlGn",
         xticklabels=[_short_label(name=t) for t in task_labels],
-        yticklabels=model_labels,
+        yticklabels=display_labels,
         vmin=0,
         vmax=1,
         linewidths=0.5,
         linecolor="white",
         cbar_kws={"label": "Score", "shrink": 0.8},
     )
+
+    if has_missing:
+        for r_idx in range(matrix_np.shape[0]):
+            for c_idx in range(matrix_np.shape[1]):
+                if mask[r_idx, c_idx]:
+                    ax.text(
+                        c_idx + 0.5,
+                        r_idx + 0.5,
+                        "—",
+                        ha="center",
+                        va="center",
+                        color="#4b5563",
+                        fontsize=10,
+                    )
 
     ax.set_title(title, fontsize=13, fontweight="bold", pad=12)
     ax.tick_params(axis="x", rotation=45, labelsize=9)

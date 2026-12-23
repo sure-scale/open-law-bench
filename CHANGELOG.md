@@ -54,6 +54,30 @@ maps any entry to the merge commit that introduced it.
 
 # Changes
 
+## 2026-12-23 · Issue #258 · [harness]
+Mirrored the `.docx` leading-paragraph sentinel and missing `w:id`/`w:author`
+tracked-change repair from PR #264 into `lab_core/sandbox/parsers/parse_doc.py`
+so agents reading `.docx` files inside the sandbox also see leading `Title`,
+`Subtitle`, `Author`, `Date`, and `Abstract` paragraphs (including stacked
+repeats) and unattributed tracked changes.
+Impact: harness, all providers, tasks whose `.docx` source files start with
+Word metadata styles or contain tracked changes missing `w:id`/`w:author`.
+Agents can now read text that pandoc previously dropped.
+
+## 2026-12-23 · Issue #246 · [grading]
+`sweep.py`'s `--eval-only` skip check validates that an existing `scores.json`
+or `scores_dual.json` is valid JSON, has zero `n_grading_errors`, and matches
+the requested judge model(s). Legacy files with no judge identity field still
+skip.
+Impact: reporting/sweep orchestration only; prevents silently skipping stale,
+errored, or wrong-judge score files.
+
+## 2026-12-23 · Issue #260 · [reporting]
+`charts.task_heatmap()` masks missing/unscored task cells as neutral gray `—`
+cells instead of `0.00`, sorts rows by observed mean, and appends `(k/N)`
+coverage labels whenever any row is incomplete.
+Impact: reporting/visualization only; scoring is unchanged.
+
 ## 2026-06-19 · PR #87 · [harness]
 The `write` tool normalizes leading `./` and `output/` prefixes, rejects bare
 `output`/`output/` directory paths, requires string content, refuses binary

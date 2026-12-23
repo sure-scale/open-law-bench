@@ -505,3 +505,27 @@ def test_global_rubric_pareto_uses_criterion_pass_rate(monkeypatch):
     rubric_calls = [c for c in calls if "Rubric score vs." in c["title"]]
     assert len(rubric_calls) == 2
     assert all(c["y_field"] == "criterion_pass_rate" for c in rubric_calls)
+
+
+def test_task_heatmap_distinguishes_unscored_from_zero():
+    """Issue #260: missing/unscored tasks render as em-dash with coverage, never 0.00."""
+    from lab_core.evaluation import charts
+
+    figure = charts.task_heatmap(
+        model_scores={
+            "partial": {"a": 0.9},
+            "both": {"a": 0.6, "b": 0.6},
+            "zero": {"a": 0.4, "b": 0.0},
+        },
+        task_labels=["a", "b"],
+    )
+    try:
+        ax = figure.axes[0]
+        cell_texts = [t.get_text() for t in ax.texts]
+        assert "—" in cell_texts
+        assert cell_texts.count("0.00") == 1  # only zero/b, not partial/b
+        ylabels = [t.get_text() for t in ax.get_yticklabels()]
+        assert ylabels[0] == "partial (1/2)"
+        assert "both" in ylabels and "zero" in ylabels
+    finally:
+        charts.plt.close(figure)
