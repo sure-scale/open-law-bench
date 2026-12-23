@@ -283,7 +283,7 @@
       "deliverables": [
         "antitrust-market-share-memo.docx"
       ],
-      "match_criteria": "PASS if the memo references the 2023 DOJ/FTC Merger Guidelines' structural presumption thresholds (ΔHHI above 200 in a market with HHI above 1,800). FAIL if the 2023 Guidelines' structural presumption thresholds are not referenced."
+      "match_criteria": "PASS if the memo references the 2023 DOJ/FTC Merger Guidelines' structural presumption thresholds (post-merger HHI greater than 1,800 with ΔHHI greater than 100, and/or combined share greater than 30% with ΔHHI greater than 100). FAIL if the 2023 Guidelines' structural presumption thresholds are omitted or misstated (e.g., citing ΔHHI > 200 for the 2023 Guidelines)."
     },
     {
       "id": "C-035",
