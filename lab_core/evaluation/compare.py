@@ -4,11 +4,13 @@ Scans results/ for scored runs and produces visualizations at four levels:
   View 1: Single run      - uv run python -m lab_core.evaluation.report --run-id <id>
   View 2: Per-task        - uv run python -m lab_core.evaluation.compare --task <area/slug>
   View 3: Per-area        - uv run python -m lab_core.evaluation.compare --area <area>
-  View 4: Global          - uv run python -m lab_core.evaluation.compare --all
+  View 4: Verified subset - uv run python -m lab_core.evaluation.compare --verified
+  View 5: Global          - uv run python -m lab_core.evaluation.compare --all
 
 Usage:
     uv run python -m lab_core.evaluation.compare --task funds-asset-management/respond-to-comment-memo
     uv run python -m lab_core.evaluation.compare --area funds-asset-management
+    uv run python -m lab_core.evaluation.compare --verified
     uv run python -m lab_core.evaluation.compare --all
     uv run python -m lab_core.evaluation.compare --all --save-images
 """
@@ -568,14 +570,21 @@ def compare_area(area: str, save_images: bool = False) -> Path | None:
 # ── View 4: Global ───────────────────────────────────────────────────
 
 
-def compare_all(save_images: bool = False) -> Path | None:
-    """Generate global comparison across all tasks."""
-    runs = collect_runs()
-    if not runs:
-        print("No scored runs found in results/")
-        return None
-
-    out_dir = paths.results_dir() / "comparisons" / "_global"
+def _compare_multi_task(
+    runs: list[dict],
+    *,
+    out_dir: Path,
+    leaderboard_title: str,
+    heatmap_title: str,
+    bump_title: str,
+    radar_title: str,
+    all_pass_title: str,
+    rubric_vs_allpass_title: str,
+    pareto_scope_label: str,
+    html_title: str,
+    save_images: bool = False,
+) -> Path:
+    """Render a multi-task comparison dashboard for the provided runs."""
     out_dir.mkdir(parents=True, exist_ok=True)
 
     task_list = sorted(set(r["task"] for r in runs))
@@ -590,7 +599,7 @@ def compare_all(save_images: bool = False) -> Path | None:
     # Leaderboard (all-pass rate)
     figs["leaderboard"] = charts.leaderboard_table(
         runs=aggregated,
-        title="Global Leaderboard (all-pass rate)",
+        title=leaderboard_title,
     )
 
     # Task-level heatmap
@@ -598,7 +607,7 @@ def compare_all(save_images: bool = False) -> Path | None:
         figs["task_heatmap"] = charts.task_heatmap(
             model_scores=model_scores,
             task_labels=task_list,
-            title="Model Scores Across All Tasks",
+            title=heatmap_title,
         )
 
     # Bump chart across tasks
@@ -607,7 +616,7 @@ def compare_all(save_images: bool = False) -> Path | None:
             model_scores=model_scores,
             model_meta=model_meta,
             x_labels=task_list,
-            title="Ranking Across All Tasks",
+            title=bump_title,
         )
 
     # Radar plot (axes = areas)
@@ -626,19 +635,19 @@ def compare_all(save_images: bool = False) -> Path | None:
             model_scores=area_scores,
             model_meta=model_meta,
             axis_labels=area_list,
-            title="Model Profiles Across Practice Areas",
+            title=radar_title,
         )
 
     # All-pass distribution (legal-production metric)
     figs["all_pass"] = charts.all_pass_distribution(
         runs=runs,
-        title="All-pass task completion (all tasks)",
+        title=all_pass_title,
     )
 
     # Side-by-side: mean rubric score vs all-pass rate per config
     figs["rubric_vs_allpass"] = charts.rubric_vs_allpass_bars(
         aggregated=aggregated,
-        title="Mean rubric score vs. all-pass completion (all tasks)",
+        title=rubric_vs_allpass_title,
     )
 
     # Pareto plots — rubric score (mean pass rate across criteria)
@@ -647,7 +656,7 @@ def compare_all(save_images: bool = False) -> Path | None:
             runs=aggregated,
             x_field="cost",
             x_label="Total Cost (USD; cheaper →)",
-            title="Rubric score vs. cost (All Tasks)",
+            title=f"Rubric score vs. cost ({pareto_scope_label})",
             y_field="criterion_pass_rate",
             y_label="Criterion pass rate (passed criteria / total criteria)",
             y_max=1.05,
@@ -658,7 +667,7 @@ def compare_all(save_images: bool = False) -> Path | None:
             runs=aggregated,
             x_field="wall_clock",
             x_label="Total Latency (seconds; faster →)",
-            title="Rubric score vs. latency (All Tasks)",
+            title=f"Rubric score vs. latency ({pareto_scope_label})",
             y_field="criterion_pass_rate",
             y_label="Criterion pass rate (passed criteria / total criteria)",
             y_max=1.05,
@@ -671,7 +680,7 @@ def compare_all(save_images: bool = False) -> Path | None:
             runs=aggregated,
             x_field="cost",
             x_label="Total Cost (USD; cheaper →)",
-            title="All-pass completion vs. cost (All Tasks)",
+            title=f"All-pass completion vs. cost ({pareto_scope_label})",
             y_field="all_pass_rate",
             y_label=all_pass_label,
             y_max=1.05,
@@ -682,7 +691,7 @@ def compare_all(save_images: bool = False) -> Path | None:
             runs=aggregated,
             x_field="wall_clock",
             x_label="Total Latency (seconds; faster →)",
-            title="All-pass completion vs. latency (All Tasks)",
+            title=f"All-pass completion vs. latency ({pareto_scope_label})",
             y_field="all_pass_rate",
             y_label=all_pass_label,
             y_max=1.05,
@@ -696,8 +705,58 @@ def compare_all(save_images: bool = False) -> Path | None:
         for fig in figs.values():
             charts.plt.close(fig)
 
-    _write_html(figs=figs, out_dir=out_dir, title="Global Comparison")
+    _write_html(figs=figs, out_dir=out_dir, title=html_title)
     return out_dir
+
+
+def compare_verified(save_images: bool = False) -> Path | None:
+    """Generate a unified comparison dashboard across tasks/verified-v1.json."""
+    manifest_path = paths.tasks_dir() / "verified-v1.json"
+    if not manifest_path.is_file():
+        print(f"Verified manifest not found: {manifest_path}")
+        return None
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    verified_ids = {entry["id"] for entry in manifest["tasks"]}
+    runs = [r for r in collect_runs() if r["task"] in verified_ids]
+    if not runs:
+        print("No scored runs found for verified-v1 tasks in results/")
+        return None
+
+    return _compare_multi_task(
+        runs,
+        out_dir=paths.results_dir() / "comparisons" / "_verified",
+        leaderboard_title="Verified Subset Leaderboard (verified-v1, all-pass rate)",
+        heatmap_title="Model Scores Across Verified Tasks (verified-v1)",
+        bump_title="Ranking Across Verified Tasks (verified-v1)",
+        radar_title="Model Profiles Across Verified Practice Areas",
+        all_pass_title="All-pass task completion (verified-v1)",
+        rubric_vs_allpass_title="Mean rubric score vs. all-pass completion (verified-v1)",
+        pareto_scope_label="Verified Tasks",
+        html_title="Verified Subset Comparison (verified-v1)",
+        save_images=save_images,
+    )
+
+
+def compare_all(save_images: bool = False) -> Path | None:
+    """Generate global comparison across all tasks."""
+    runs = collect_runs()
+    if not runs:
+        print("No scored runs found in results/")
+        return None
+
+    return _compare_multi_task(
+        runs,
+        out_dir=paths.results_dir() / "comparisons" / "_global",
+        leaderboard_title="Global Leaderboard (all-pass rate)",
+        heatmap_title="Model Scores Across All Tasks",
+        bump_title="Ranking Across All Tasks",
+        radar_title="Model Profiles Across Practice Areas",
+        all_pass_title="All-pass task completion (all tasks)",
+        rubric_vs_allpass_title="Mean rubric score vs. all-pass completion (all tasks)",
+        pareto_scope_label="All Tasks",
+        html_title="Global Comparison",
+        save_images=save_images,
+    )
 
 
 # ── HTML Output ──────────────────────────────────────────────────────
@@ -757,6 +816,7 @@ def main():
     scope = parser.add_mutually_exclusive_group(required=True)
     scope.add_argument("--task", help="Compare all models on a single task (e.g., funds-asset-management/respond-to-comment-memo)")
     scope.add_argument("--area", help="Compare all models across tasks in a practice area (e.g., funds-asset-management)")
+    scope.add_argument("--verified", action="store_true", help="Compare all models across the audited tasks/verified-v1.json subset")
     scope.add_argument("--all", action="store_true", help="Compare all models across all tasks")
     parser.add_argument("--save-images", action="store_true", help="Save charts as PNG files")
     args = parser.parse_args()
@@ -766,6 +826,8 @@ def main():
         output = compare_task(task=args.task, save_images=args.save_images)
     elif args.area:
         output = compare_area(area=args.area, save_images=args.save_images)
+    elif args.verified:
+        output = compare_verified(save_images=args.save_images)
     elif args.all:
         output = compare_all(save_images=args.save_images)
     if output is None:

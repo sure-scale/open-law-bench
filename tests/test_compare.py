@@ -529,3 +529,84 @@ def test_task_heatmap_distinguishes_unscored_from_zero():
         assert "both" in ylabels and "zero" in ylabels
     finally:
         charts.plt.close(figure)
+
+
+def test_compare_verified_filters_to_manifest_and_writes_dashboard(tmp_path, monkeypatch):
+    from lab_core.evaluation import compare
+
+    tasks_dir = tmp_path / "tasks"
+    tasks_dir.mkdir()
+    (tasks_dir / "verified-v1.json").write_text(
+        json.dumps({"tasks": [{"id": "tax/draft-tax-court-petition"}, {"id": "lab2-samples/litigation-sample"}]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(compare.paths, "tasks_dir", lambda: tasks_dir)
+    monkeypatch.setattr(compare.paths, "results_dir", lambda: tmp_path / "results")
+
+    captured: dict = {}
+    monkeypatch.setattr(compare.charts, "leaderboard_table", lambda *, runs, title: captured.setdefault("leaderboard", (runs, title)))
+    monkeypatch.setattr(compare.charts, "task_heatmap", lambda **k: captured.setdefault("heatmap", k))
+    monkeypatch.setattr(compare.charts, "bump_chart", lambda **k: None)
+    monkeypatch.setattr(compare.charts, "radar_plot", lambda **k: None)
+    monkeypatch.setattr(compare.charts, "all_pass_distribution", lambda **k: None)
+    monkeypatch.setattr(compare.charts, "rubric_vs_allpass_bars", lambda **k: None)
+    monkeypatch.setattr(compare.charts, "pareto_scatter", lambda **k: None)
+    monkeypatch.setattr(compare.charts.plt, "close", lambda *a, **k: None)
+    monkeypatch.setattr(
+        compare,
+        "_write_html",
+        lambda *, figs, out_dir, title: (
+            captured.setdefault("html", (out_dir, title)),
+            (out_dir / "comparison.html").write_text(title, encoding="utf-8"),
+            out_dir / "comparison.html",
+        )[-1],
+    )
+
+    def _run(task_id: str) -> dict:
+        return {
+            "pretty_label": "Model A",
+            "model": "gpt-5.5",
+            "effort": "medium",
+            "task": task_id,
+            "score": 1.0,
+            "all_pass": True,
+            "all_pass_score": 1.0,
+            "passed": 4,
+            "total_criteria": 4,
+            "criterion_pass_fraction": 1.0,
+            "total_tokens": 100,
+            "wall_clock": 10.0,
+            "cost": 0.05,
+            "doc_coverage": 1,
+            "doc_total": 1,
+        }
+
+    monkeypatch.setattr(
+        compare,
+        "collect_runs",
+        lambda *a, **k: [_run("tax/draft-tax-court-petition"), _run("unaudited/excluded-task")],
+    )
+
+    out_dir = compare.compare_verified(save_images=False)
+    assert out_dir == tmp_path / "results" / "comparisons" / "_verified"
+    assert out_dir is not None
+    assert (out_dir / "comparison.html").is_file()
+    assert captured["html"][1] == "Verified Subset Comparison (verified-v1)"
+    assert list(captured["leaderboard"][0][0]["task_scores"].keys()) == ["tax/draft-tax-court-petition"]
+    assert "heatmap" not in captured  # only 1 verified task present
+
+
+def test_compare_verified_returns_none_when_no_matching_runs(tmp_path, monkeypatch, capsys):
+    from lab_core.evaluation import compare
+
+    tasks_dir = tmp_path / "tasks"
+    tasks_dir.mkdir()
+    (tasks_dir / "verified-v1.json").write_text(
+        json.dumps({"tasks": [{"id": "tax/draft-tax-court-petition"}]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(compare.paths, "tasks_dir", lambda: tasks_dir)
+    monkeypatch.setattr(compare, "collect_runs", lambda *a, **k: [{"task": "unaudited/other"}])
+
+    assert compare.compare_verified() is None
+    assert "No scored runs found for verified-v1" in capsys.readouterr().out

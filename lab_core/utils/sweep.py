@@ -601,6 +601,8 @@ def comparison_scopes(task_arg: str, tasks: list[str]) -> list[list[str]]:
     """Translate a successfully discovered sweep selection into comparison scopes."""
     if task_arg == "all":
         return [["--all"]]
+    if task_arg == "verified":
+        return [["--verified"]]
     # Discovery gives exact tasks and unique bare slugs precedence over areas.
     if len(tasks) == 1 and task_arg in (tasks[0], tasks[0].rsplit("/", 1)[-1]):
         return [["--task", tasks[0]]]

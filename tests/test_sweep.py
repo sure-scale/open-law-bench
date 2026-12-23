@@ -407,3 +407,12 @@ def test_eval_only_validates_existing_scores_judge_and_errors(tmp_path, monkeypa
 
     _, status, _ = sweep._run_eval_worker(("cfg", "area/task", judges))
     assert status == expected
+
+
+def test_comparison_scopes_verified_returns_single_verified_flag():
+    import lab_core.utils.sweep as sweep
+
+    assert sweep.comparison_scopes(
+        "verified",
+        ["tax/draft-tax-court-petition", "lab2-samples/litigation-sample"],
+    ) == [["--verified"]]
