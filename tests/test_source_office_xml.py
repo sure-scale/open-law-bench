@@ -11,6 +11,8 @@ TASKS_DIR = Path(__file__).resolve().parent.parent / "tasks"
 SOURCE_FILES = [
     "antitrust-competition/extract-competitive-overlap-data-from-joint-venture-business-plan/documents/jv-business-plan-final.docx",
     "corporate-ma/compare-merger-filing-requirements-across-multiple-jurisdictions/documents/market-share-analysis.xlsx",
+    "corporate-ma/draft-asset-purchase-agreement/scenario-01/documents/assumed-and-excluded-liabilities-schedule.docx",
+    "corporate-ma/draft-asset-purchase-agreement/scenario-01/documents/employee-census.docx",
     "emerging-companies-venture-capital/draft-merger-agreement/documents/veridia-cap-table.xlsx",
     "funds-asset-management/draft-code-of-ethics-for-registered-investment-adviser/documents/info-barrier-notes.docx",
     "funds-asset-management/draft-compliance-manual/documents/proxy-voting-records-2024.xlsx",

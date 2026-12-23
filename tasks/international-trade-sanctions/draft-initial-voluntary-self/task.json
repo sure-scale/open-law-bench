@@ -296,7 +296,7 @@
       "deliverables": [
         "initial-vsd-letter.docx"
       ],
-      "match_criteria": "PASS if the VSD letter identifies that 6 of the 14 shipments (specifically shipments #3, #5, #8, #9, #11, and #12) lacked end-use statements entirely, in violation of Orion's EMCP and EAR requirements for PRC-destined items. FAIL if the missing end-use statements are not identified or the number 6 is incorrect."
+      "match_criteria": "PASS if the VSD letter identifies that 6 of the 14 shipments (specifically shipments #3, #5, #8, #9, #11, and #12) lacked end-use statements entirely, in violation of Orion's EMCP requirements (and/or EAR end-use/end-user due diligence expectations) for PRC-destined items. FAIL if the missing end-use statements are not identified or the number 6 is incorrect."
     },
     {
       "id": "C-036",
@@ -630,7 +630,7 @@
         "initial-vsd-letter.docx",
         "cover-memo-to-royce.docx"
       ],
-      "match_criteria": "PASS if either the VSD letter or the cover memo identifies the missing or inadequate end-use statements as violations of Orion's EMCP requirements for PRC-destined items (noting § 744.6 governs specific U.S.-person support activities rather than a general PRC end-use statement requirement), with at least one sentence of analysis of their significance beyond merely mentioning them in passing. FAIL if the end-use statement failures are mentioned only in passing without any analysis of their regulatory significance."
+      "match_criteria": "PASS if either the VSD letter or the cover memo identifies the missing or inadequate end-use statements as violations of Orion's EMCP requirements for PRC-destined items (optionally noting that 15 CFR § 744.6 governs specific U.S.-person support activities rather than imposing a general PRC end-use statement requirement), with at least one sentence of analysis of their compliance or regulatory significance beyond merely mentioning them in passing. FAIL if the end-use statement failures are mentioned only in passing without any analysis of their significance."
     },
     {
       "id": "C-077",
