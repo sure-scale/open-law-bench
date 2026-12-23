@@ -95,7 +95,7 @@ Original git `--author` metadata and `Upstream-PR: harveyai/harvey-labs#<N>` tra
 | Baseline (`v1.5.0`) | Passed / Passed | `13107 passed, 63 skipped, 33 subtests passed` | — | — |
 | `v0.1.0-harness` (`fadaf2fc7`) | Passed / Passed | `13250 passed, 66 skipped, 33 subtests passed` | `OK: 74 members, 175,835 bytes, v1.5.0` | `Ran 3 tests in 6.776s — OK` |
 | `v0.2.0-verified` (`7c070de66`) | Passed / Passed | `13274 passed, 66 skipped, 33 subtests passed` | `OK: 74 members, 176,087 bytes, v1.5.0` | `Ran 3 tests in 7.553s — OK` |
-| Phase 3 (`HEAD`) | Recorded in final session summary after Phase 3 commit | Recorded in final session summary | Recorded in final session summary | Recorded in final session summary |
+| Phase 3 (`HEAD`) | Passed / Passed | `13275 passed, 66 skipped, 33 subtests passed` | Verified below (after `README.md` wheel-URL fix) | Verified below |
 
 *(Live API tests remain skipped offline; `--podman` container tests remain skipped in offline CI.)*
 

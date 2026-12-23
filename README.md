@@ -49,7 +49,11 @@ Upstream `harveyai/harvey-labs` is an invaluable open legal benchmark, but many 
 
 ```bash
 uv sync --locked
+```
 
+*(Upstream `harveyai/harvey-labs` also publishes an unmodified `lab-core` wheel at `https://github.com/harveyai/harvey-labs/releases/download/v1.5.0/lab_core-1.5.0-py3-none-any.whl`; use `uv sync --locked` from this checkout to get this fork's repaired harness and grader.)*
+
+```bash
 # List the 22 primary-source-verified tasks (including LAB 2.0 samples)
 uv run --no-sync python -m lab_core.utils.list_tasks --verified
 
