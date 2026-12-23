@@ -325,18 +325,28 @@ ok "podman runtime: running"
 
 install_sandbox_image() {
     local image_tag="lab-sandbox:latest"
-    local remote="ghcr.io/harveyai/lab-sandbox:latest"
+    local rt="${LAB_CONTAINER_RUNTIME:-podman}"
+    local remote="${LAB_SANDBOX_REMOTE_IMAGE:-ghcr.io/harveyai/lab-sandbox:latest}"
+    local remote_lower
+    remote_lower="$(printf '%s' "$remote" | tr '[:upper:]' '[:lower:]')"
 
-    log "pulling sandbox image from ${remote}..."
-    if podman pull -q "$remote" >/dev/null 2>&1; then
-        podman tag "$remote" "$image_tag"
-        ok "sandbox image: ${image_tag} (pulled from ghcr.io)"
-        return 0
-    fi
+    case "$remote_lower" in
+        none|local|build|off|false|0)
+            log "LAB_SANDBOX_REMOTE_IMAGE=${remote} -- building ${image_tag} locally..."
+            ;;
+        *)
+            log "pulling sandbox image from ${remote}..."
+            if "$rt" pull -q "$remote" >/dev/null 2>&1; then
+                "$rt" tag "$remote" "$image_tag"
+                ok "sandbox image: ${image_tag} (pulled from ${remote})"
+                return 0
+            fi
+            warn "pull failed -- building locally."
+            ;;
+    esac
 
-    warn "pull failed -- building locally."
     log "building sandbox image ${image_tag}..."
-    podman build -q -f lab_core/sandbox/Dockerfile -t "$image_tag" lab_core/sandbox/ >/dev/null
+    "$rt" build -q -f lab_core/sandbox/Dockerfile -t "$image_tag" lab_core/sandbox/ >/dev/null
     ok "sandbox image: ${image_tag} (built locally)"
 }
 

@@ -24,11 +24,14 @@ Architecture:
 
 import ast
 import codecs
+import email
+import email.policy
 import json
 import posixpath
 import re
 import shlex
 from collections.abc import Iterable
+from email.message import EmailMessage
 from pathlib import Path
 
 from lab_core.sandbox.sandbox import OUTPUT_PATH, DOCUMENTS_PATH, WORKSPACE_PATH, Sandbox
@@ -62,7 +65,7 @@ TOOL_DEFINITIONS = [
         "name": "read",
         "description": (
             "Read a file from the input directory or workspace. Handles "
-            ".docx, .xlsx, .pptx, .pdf, and plain text — extraction is "
+            ".docx, .xlsx, .pptx, .pdf, .eml, and plain text — extraction is "
             "automatic; use this rather than a skill just to read. Use "
             "offset and limit for large files."
         ),
@@ -266,6 +269,140 @@ _NON_UTF8_BOMS = (
 # or UTF-16 or UTF-32 text without a byte order mark. git detects binary files
 # the same way.
 _BINARY_SNIFF_BYTES = 8192
+
+_MIME_PLUMBING_HEADERS = frozenset({
+    "mime-version",
+    "content-type",
+    "content-transfer-encoding",
+    "content-disposition",
+})
+_MAX_INLINE_TEXT_ATTACHMENT_BYTES = 65_536
+
+
+def _decode_text_part(part: EmailMessage) -> str:
+    """Decode a text MIME leaf part to str, falling back safely on bad charsets."""
+    try:
+        content = part.get_content()
+        if isinstance(content, str):
+            return content
+        if isinstance(content, bytes):
+            return content.decode("utf-8", errors="replace")
+    except (LookupError, UnicodeDecodeError, KeyError, ValueError):
+        pass
+    raw = part.get_payload(decode=True)
+    if not isinstance(raw, bytes):
+        return ""
+    charset = part.get_content_charset() or "utf-8"
+    try:
+        return raw.decode(charset, errors="replace")
+    except LookupError:
+        return raw.decode("utf-8", errors="replace")
+
+
+def _collect_mime_parts(
+    part: EmailMessage,
+    body_blocks: list[str],
+    attachments: list[str],
+    *,
+    depth: int,
+    max_depth: int,
+) -> None:
+    """Walk a MIME subtree collecting readable bodies and attachment metadata."""
+    if depth > max_depth:
+        body_blocks.append("[Nested MIME depth limit exceeded]")
+        return
+
+    ct = part.get_content_type()
+    cd = part.get_content_disposition()
+    fname = part.get_filename()
+
+    if ct == "message/rfc822":
+        payload = part.get_payload()
+        inner_msgs: list[EmailMessage] = []
+        if isinstance(payload, list):
+            inner_msgs = [sub for sub in payload if isinstance(sub, EmailMessage)]
+        elif isinstance(payload, EmailMessage):
+            inner_msgs = [payload]
+        label = f"--- Attached Email: {fname} ---" if fname else "--- Attached Email ---"
+        for sub in inner_msgs:
+            body_blocks.append(
+                f"{label}\n{_render_email_message(sub, depth=depth + 1, max_depth=max_depth).rstrip()}"
+            )
+        return
+
+    if ct == "multipart/alternative":
+        children = [c for c in part.iter_parts() if isinstance(c, EmailMessage)]
+        has_plain = any(c.get_content_type() == "text/plain" for c in children)
+        selected = [c for c in children if c.get_content_type() != "text/html"] if has_plain else children
+        for child in selected:
+            _collect_mime_parts(child, body_blocks, attachments, depth=depth + 1, max_depth=max_depth)
+        return
+
+    if part.is_multipart():
+        for child in part.iter_parts():
+            if isinstance(child, EmailMessage):
+                _collect_mime_parts(child, body_blocks, attachments, depth=depth + 1, max_depth=max_depth)
+        return
+
+    if ct in ("text/plain", "text/html") and cd != "attachment" and not fname:
+        text = _decode_text_part(part).rstrip("\r\n")
+        if text:
+            body_blocks.append(text)
+        return
+
+    raw = part.get_payload(decode=True)
+    raw_bytes = raw if isinstance(raw, bytes) else b""
+    display_name = fname or "unnamed"
+
+    if ct.startswith("text/") and (cd == "attachment" or fname):
+        if b"\x00" not in raw_bytes[:_BINARY_SNIFF_BYTES] and len(raw_bytes) <= _MAX_INLINE_TEXT_ATTACHMENT_BYTES:
+            decoded = _decode_text_part(part).rstrip("\r\n")
+            body_blocks.append(f"--- Attached Text: {display_name} ({ct}) ---\n{decoded}")
+        else:
+            attachments.append(f"- {display_name} ({ct}, {len(raw_bytes):,} bytes)")
+        return
+
+    attachments.append(
+        f"- {display_name} ({ct}, {len(raw_bytes):,} bytes) — binary attachment "
+        "omitted; read standalone files in /workspace/documents or inspect via "
+        "python's email module"
+    )
+
+
+def _render_email_message(msg: EmailMessage, *, depth: int = 0, max_depth: int = 8) -> str:
+    """Render a MIME email message as readable headers, body, and attachment list."""
+    if depth > max_depth:
+        return "[Nested MIME depth limit exceeded]\n"
+
+    header_lines = [
+        f"{key}: {val}"
+        for key, val in msg.items()
+        if key.lower() not in _MIME_PLUMBING_HEADERS
+    ]
+    body_blocks: list[str] = []
+    attachments: list[str] = []
+    _collect_mime_parts(msg, body_blocks, attachments, depth=depth, max_depth=max_depth)
+
+    sections: list[str] = []
+    if header_lines:
+        sections.append("\n".join(header_lines))
+    if body_blocks:
+        sections.append("\n\n".join(body_blocks))
+    if attachments:
+        sections.append("[Attachments]\n" + "\n".join(attachments))
+    return "\n\n".join(sections) + "\n"
+
+
+def format_eml_bytes(data: bytes) -> str:
+    """Decode an `.eml` file, stripping raw base64 attachments from multipart mail.
+
+    Single-part `.eml` files are returned verbatim as UTF-8 text so existing
+    plain-text email corpora remain byte-identical.
+    """
+    msg = email.message_from_bytes(data, policy=email.policy.default)
+    if not isinstance(msg, EmailMessage) or not msg.is_multipart():
+        return data.decode("utf-8", errors="replace")
+    return _render_email_message(msg)
 
 
 def _fit_lines(lines: Iterable[str], budget: int) -> int:
@@ -715,6 +852,8 @@ class ToolExecutor:
                 "text in another encoding such as UTF-16. read extracts the text "
                 "of .docx, .xlsx, .pptx and .pdf files."
             )
+        if suffix == ".eml":
+            return format_eml_bytes(data)
         return data.decode("utf-8", errors="replace")
 
     def _parse_in_sandbox(self, ext: str, sb_path: str) -> str:

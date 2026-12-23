@@ -88,6 +88,7 @@ def test_argv_uses_selected_binary(monkeypatch, calls, sb, rt):
 
 def test_default_run_argv_is_unchanged(monkeypatch, calls, sb):
     _set(monkeypatch, None)
+    monkeypatch.delenv("LAB_SANDBOX_REMOTE_IMAGE", raising=False)
     monkeypatch.setattr(sbmod, "_cgroup_controller_available", lambda c: True)
     monkeypatch.setattr(sys, "platform", "linux")
     sb._start_container()
@@ -98,8 +99,28 @@ def test_default_run_argv_is_unchanged(monkeypatch, calls, sb):
         "-v", f"{sb.workspace_dir}:/workspace:rw",
         "-v", f"{sb.documents_dir}:/workspace/documents:ro",
         "-v", f"{sb.output_dir}:/workspace/output:rw",
+        "-v", f"{sbmod.PARSE_DOC_HOST_PATH}:/usr/local/bin/parse-doc:ro",
         "-w", "/workspace", sb.image, "sleep", "infinity",
     ]
+
+
+def test_remote_image_override_pulls_custom_registry(monkeypatch, calls, sb):
+    _set(monkeypatch, "podman")
+    custom = "ghcr.io/example/open-lab-sandbox:latest"
+    monkeypatch.setenv("LAB_SANDBOX_REMOTE_IMAGE", custom)
+    calls.replies[("image", "inspect")] = (1, "")
+    sb._ensure_image()
+    assert ["podman", "pull", "-q", custom] in calls.argv
+    assert ["podman", "tag", custom, sb.image] in calls.argv
+
+
+def test_remote_image_local_skips_pull_and_builds(monkeypatch, calls, sb):
+    _set(monkeypatch, "podman")
+    monkeypatch.setenv("LAB_SANDBOX_REMOTE_IMAGE", "local")
+    calls.replies[("image", "inspect")] = (1, "")
+    sb._ensure_image()
+    assert not any(a[1:2] == ["pull"] for a in calls.argv)
+    assert any(a[1:2] == ["build"] for a in calls.argv)
 
 
 def test_user_flag_rule_depends_on_runtime(monkeypatch, calls, sb):

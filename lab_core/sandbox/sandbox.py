@@ -55,6 +55,25 @@ OUTPUT_PATH = "/workspace/output"
 
 # Default image — pulled from GHCR by setup and built locally as fallback.
 DEFAULT_IMAGE = "lab-sandbox:latest"
+DEFAULT_REMOTE_IMAGE = "ghcr.io/harveyai/lab-sandbox:latest"
+_LOCAL_ONLY_REMOTE_VALUES = frozenset({"none", "local", "build", "off", "false", "0"})
+PARSE_DOC_HOST_PATH = Path(__file__).resolve().parent / "parsers" / "parse_doc.py"
+PARSE_DOC_CONTAINER_PATH = "/usr/local/bin/parse-doc"
+
+
+def sandbox_remote_image() -> str | None:
+    """Return the remote sandbox image to pull, or None to force local build.
+
+    Controlled by `LAB_SANDBOX_REMOTE_IMAGE`. Unset/empty defaults to
+    `ghcr.io/harveyai/lab-sandbox:latest`; values such as `local` or `none`
+    skip pulling and build directly from `lab_core/sandbox/Dockerfile`.
+    """
+    raw = os.environ.get("LAB_SANDBOX_REMOTE_IMAGE", "").strip()
+    if not raw:
+        return DEFAULT_REMOTE_IMAGE
+    if raw.lower() in _LOCAL_ONLY_REMOTE_VALUES:
+        return None
+    return raw
 
 
 SUPPORTED_RUNTIMES = ("podman", "docker")
@@ -320,8 +339,8 @@ class Sandbox:
             return
 
         rt = container_runtime()
-        if self.image == DEFAULT_IMAGE:
-            remote = "ghcr.io/harveyai/lab-sandbox:latest"
+        remote = sandbox_remote_image()
+        if self.image == DEFAULT_IMAGE and remote is not None:
             pull = subprocess.run(
                 [rt, "pull", "-q", remote],
                 capture_output=True,
@@ -405,8 +424,12 @@ class Sandbox:
             "-v", f"{self.workspace_dir}:{WORKSPACE_PATH}:rw",
             "-v", f"{self.documents_dir}:{DOCUMENTS_PATH}:ro",
             "-v", f"{self.output_dir}:{OUTPUT_PATH}:rw",
-            "-w", WORKSPACE_PATH,
         ]
+        # Bind-mount the checkout's parse_doc.py so pre-pulled upstream images
+        # always execute the current parser fixes (e.g. #258).
+        if PARSE_DOC_HOST_PATH.is_file():
+            cmd += ["-v", f"{PARSE_DOC_HOST_PATH}:{PARSE_DOC_CONTAINER_PATH}:ro"]
+        cmd += ["-w", WORKSPACE_PATH]
         for k, v in self.extra_env.items():
             cmd += ["-e", f"{k}={v}"]
 

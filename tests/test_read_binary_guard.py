@@ -268,3 +268,81 @@ def test_write_rejects_binary_extensions_and_serialized_chunks():
     chunked = repr(["# Heading\\n", "Body text that makes this longer than fifty characters overall.\\n"])
     assert executor.execute("write", {"file_path": "memo.md", "content": chunked}).startswith("Error:")
     assert not sandbox.files
+
+
+def test_read_single_part_eml_is_verbatim():
+    raw = (
+        "From: alice@example.com\r\n"
+        "To: bob@example.com\r\n"
+        "Subject: Plain text notice\r\n"
+        "\r\n"
+        "Hello Bob,\r\n"
+        "This single-part email must stay byte-identical.\r\n"
+    ).encode("utf-8")
+    sandbox = StubSandbox({"/workspace/documents/notice.eml": raw})
+
+    result = _executor(sandbox).execute("read", {"file_path": "notice.eml"})
+
+    assert result == raw.decode("utf-8")
+
+
+def test_read_multipart_eml_extracts_body_nested_rfc822_and_omits_base64_attachments():
+    import base64
+    from email.message import EmailMessage
+
+    inner = EmailMessage()
+    inner["From"] = "counsel@example.com"
+    inner["To"] = "alice@example.com"
+    inner["Subject"] = "Forwarded memo"
+    inner.set_content("Inner forwarded body text.")
+
+    pdf_bytes = b"%PDF-1.4\n" + (b"0123456789ABCDEF" * 200)
+    pdf_b64_sample = base64.b64encode(pdf_bytes).decode("ascii")[:60]
+
+    outer = EmailMessage()
+    outer["From"] = "alice@example.com"
+    outer["To"] = "bob@example.com"
+    outer["Date"] = "Mon, 23 Dec 2026 10:00:00 +0000"
+    outer["Subject"] = "Closing package"
+    outer.set_content("Please review the attached closing memo and PDF.")
+    outer.add_attachment(inner, filename="forwarded.eml")
+    outer.add_attachment(pdf_bytes, maintype="application", subtype="pdf", filename="exhibit-a.pdf")
+
+    sandbox = StubSandbox({"/workspace/documents/closing.eml": outer.as_bytes()})
+    result = _executor(sandbox).execute("read", {"file_path": "closing.eml"})
+
+    assert "From: alice@example.com" in result
+    assert "Subject: Closing package" in result
+    assert "Please review the attached closing memo and PDF." in result
+    assert "--- Attached Email: forwarded.eml ---" in result
+    assert "Subject: Forwarded memo" in result
+    assert "Inner forwarded body text." in result
+    assert "[Attachments]" in result
+    assert "exhibit-a.pdf (application/pdf," in result
+    assert pdf_b64_sample not in result
+
+
+def test_read_real_lab2_multipart_eml():
+    import email
+    import email.policy
+    import re
+
+    docs_dir = Path(__file__).resolve().parent.parent / "tasks" / "lab2-samples" / "litigation-sample" / "documents"
+    if not docs_dir.is_dir():
+        pytest.skip("LAB 2.0 sample documents not present")
+
+    multipart_emls = [
+        p
+        for p in sorted(docs_dir.rglob("*.eml"))
+        if email.message_from_bytes(p.read_bytes(), policy=email.policy.default).is_multipart()
+    ]
+    assert multipart_emls, "expected at least one multipart .eml in lab2 litigation-sample"
+    target = max(multipart_emls, key=lambda p: p.stat().st_size)
+    raw = target.read_bytes()
+
+    sandbox = StubSandbox({f"/workspace/documents/{target.name}": raw})
+    result = _executor(sandbox).execute("read", {"file_path": target.name})
+
+    assert len(result) < 50_000
+    assert "[Attachments]" in result
+    assert not re.search(r"^[A-Za-z0-9+/=]{76}$", result, re.M)
