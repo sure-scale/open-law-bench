@@ -368,3 +368,42 @@ def test_subprocess_resolves_relative_lab_root_like_the_parent(tmp_path, monkeyp
 
     assert returncode == 0, stderr
     assert stdout.strip() == str((tmp_path / "lab").resolve())
+
+
+@pytest.mark.parametrize(
+    ("judges", "payload", "expected"),
+    [
+        # Matching single judge, zero errors -> skip
+        (("gpt-5.5",), {"judge_model": "gpt-5.5", "n_grading_errors": 0}, "skip"),
+        # Mismatched single judge -> re-eval (hits no_metrics in stub dir)
+        (("gpt-5.5",), {"judge_model": "claude-sonnet-4-6", "n_grading_errors": 0}, "no_metrics"),
+        # Same single judge, ungraded criteria -> re-eval
+        (("gpt-5.5",), {"judge_model": "gpt-5.5", "n_grading_errors": 2}, "no_metrics"),
+        # Legacy single-judge file without judge_model -> skip
+        (("gpt-5.5",), {"n_grading_errors": 0}, "skip"),
+        # Matching dual-judge pair (order-insensitive) -> skip
+        (("gpt-5.5", "claude-sonnet-4-6"), {"judges": ["claude-sonnet-4-6", "gpt-5.5"]}, "skip"),
+        # Different dual-judge pair -> re-eval
+        (("gpt-5.5", "gemini-2.5-pro"), {"judges": ["claude-sonnet-4-6", "gpt-5.5"]}, "no_metrics"),
+        # Default dual judge pair mismatch -> re-eval
+        (None, {"judges": ["gemini-2.5-pro", "gpt-5.5"]}, "no_metrics"),
+        # Corrupt JSON -> re-eval
+        (("gpt-5.5",), "{not json", "no_metrics"),
+    ],
+)
+def test_eval_only_validates_existing_scores_judge_and_errors(tmp_path, monkeypatch, judges, payload, expected):
+    """Issue #246: sweep --eval-only skips only complete scores from the requested judge(s)."""
+    import json
+    import lab_core.utils.sweep as sweep
+
+    run_dir = tmp_path / "run-1"
+    run_dir.mkdir()
+    scores_name = "scores.json" if judges is not None and len(judges) == 1 else "scores_dual.json"
+    content = payload if isinstance(payload, str) else json.dumps(payload)
+    (run_dir / scores_name).write_text(content, encoding="utf-8")
+
+    monkeypatch.setattr(sweep.paths, "results_dir", lambda: tmp_path)
+    monkeypatch.setattr(sweep, "find_latest_run", lambda _cfg: "run-1")
+
+    _, status, _ = sweep._run_eval_worker(("cfg", "area/task", judges))
+    assert status == expected

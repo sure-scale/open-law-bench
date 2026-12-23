@@ -24,7 +24,7 @@ from datetime import datetime
 from pathlib import Path
 
 from lab_core import paths
-from lab_core.evaluation.run_eval import resolve_judge_models
+from lab_core.evaluation.run_eval import JUDGE_MODELS, resolve_judge_models
 from lab_core.harness.run import load_task
 from lab_core.utils.stdio import force_utf8_stdio
 
@@ -454,6 +454,34 @@ def run_agents_parallel_all(all_runs, max_turns, parallel, dry_run):
 # ── Phase 2: Evaluation ──────────────────────────────────────────────
 
 
+def _scores_match_request(scores_path: Path, judges: tuple[str, ...] | None) -> bool:
+    """True if an existing scores file is complete and matches the requested judge(s).
+
+    Legacy files without judge identity fields continue to skip so older runs are
+    not unexpectedly regraded.
+    """
+    try:
+        data = json.loads(scores_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    if data.get("n_grading_errors", 0):
+        return False
+
+    if judges is not None and len(judges) == 1:
+        recorded_model = data.get("judge_model")
+        if recorded_model is not None and recorded_model != judges[0]:
+            return False
+        return True
+
+    expected_judges = set(judges) if judges is not None else set(JUDGE_MODELS)
+    recorded_judges = data.get("judges")
+    if recorded_judges is not None:
+        return isinstance(recorded_judges, list) and set(recorded_judges) == expected_judges
+    return True
+
+
 def _run_eval_worker(args_tuple):
     """Worker function for parallel evaluation."""
     config_id, task, judges = args_tuple
@@ -469,7 +497,7 @@ def _run_eval_worker(args_tuple):
         else "scores_dual.json"
     )
     scores_path = paths.results_dir() / run_id / scores_filename
-    if scores_path.exists():
+    if scores_path.exists() and _scores_match_request(scores_path, judges):
         return run_id, "skip", 0
 
     metrics_path = paths.results_dir() / run_id / "metrics.json"
