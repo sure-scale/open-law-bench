@@ -21,11 +21,11 @@
     },
     {
       "id": "C-002",
-      "title": "Term sheet identifies Buyer as Calverley Capital Partners LLC",
+      "title": "Term sheet identifies Buyer (Bridgewater or Calverley Capital Partners LLC)",
       "deliverables": [
         "psa-term-sheet.docx"
       ],
-      "match_criteria": "PASS if the term sheet identifies the Buyer as Calverley Capital Partners LLC. FAIL if the Buyer entity name is missing or incorrect."
+      "match_criteria": "PASS if the term sheet identifies the Buyer as Bridgewater Capital Partners LLC (per the PSA preamble and signature/assignment blocks), Calverley Capital Partners LLC (per the GC instruction email body, Phase I ESA, and PSA exhibits), or both while flagging the naming discrepancy across the documents. FAIL if neither entity name is stated or an unrelated name is used."
     },
     {
       "id": "C-003",
