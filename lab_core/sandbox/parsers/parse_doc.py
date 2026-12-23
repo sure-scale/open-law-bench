@@ -15,22 +15,62 @@ Exit codes:
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
+import tempfile
+import zipfile
+from pathlib import Path
 
 import pandas as pd
 import pdfplumber
 from markitdown import MarkItDown
 
+# Mirror lab_core/evaluation/scoring.py (#258 / #264): pandoc lifts leading Title,
+# Subtitle, Author, Date and Abstract paragraphs into metadata and drops them without
+# --standalone (and overwrites repeated Title/Subtitle values even with --standalone).
+# Inserting a leading sentinel paragraph keeps all of them in body output, and filling
+# missing w:id / w:author attributes keeps tracked-change text visible.
+_DOCX_START = "LAB-DOCUMENT-START"
+_DOCX_BODY_TAG_RE = re.compile(rb"<w:body\b[^>]*>")
+_DOCX_CHANGE_TAG_RE = re.compile(rb"""(<w:(?:ins|del|moveFrom|moveTo)\b)((?:[^>"']|"[^"]*"|'[^']*')*>)""")
+_DOCX_CHANGE_DEFAULTS = (
+    (re.compile(rb"\bw:id\s*="), b' w:id="0"'),
+    (re.compile(rb"\bw:author\s*="), b' w:author=""'),
+)
+
+
+def _copy_docx_for_pandoc(path: Path, folder: Path) -> Path:
+    def add_missing_attributes(tag: re.Match[bytes]) -> bytes:
+        name, attributes = tag.groups()
+        missing = (default for given, default in _DOCX_CHANGE_DEFAULTS if not given.search(attributes))
+        return name + b"".join(missing) + attributes
+
+    start = f"<w:p><w:r><w:t>{_DOCX_START}</w:t></w:r></w:p>".encode()
+    copy = folder / "document.docx"
+    try:
+        with zipfile.ZipFile(path) as source, zipfile.ZipFile(copy, "w") as target:
+            for part in source.infolist():
+                content = source.read(part)
+                if part.filename.startswith("word/") and part.filename.endswith(".xml"):
+                    content = _DOCX_CHANGE_TAG_RE.sub(add_missing_attributes, content)
+                    content = _DOCX_BODY_TAG_RE.sub(lambda tag: tag[0] + start, content, count=1)
+                target.writestr(part.filename, content)
+    except Exception:
+        return path
+    return copy
+
 
 def parse_docx(path: str) -> str:
-    result = subprocess.run(
-        ["pandoc", path, "-t", "markdown", "--wrap=none"],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
-    )
+    with tempfile.TemporaryDirectory() as folder:
+        source = _copy_docx_for_pandoc(Path(path), Path(folder))
+        result = subprocess.run(
+            ["pandoc", str(source), "-t", "markdown", "--wrap=none"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        )
     if result.returncode != 0:
         raise RuntimeError(f"pandoc failed: {result.stderr.strip()}")
-    return result.stdout
+    return result.stdout.removeprefix(_DOCX_START).removeprefix("\n\n")
 
 
 def parse_pdf(path: str) -> str:

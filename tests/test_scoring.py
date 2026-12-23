@@ -1426,3 +1426,39 @@ class TestDocxHeadersFooters:
         assert _INDEMNITY in text
         assert text.count("PRIVILEGED AND CONFIDENTIAL") == 1
         assert text.endswith("- Header: PRIVILEGED AND CONFIDENTIAL\n- Footer: Page 1")
+
+
+def test_docx_leading_metadata_styles_preserved_by_scorer_and_sandbox_parser(tmp_path):
+    """Issue #258: Title, Subtitle, Author, Date, and Abstract (including stacked repeats) survive pandoc."""
+    from lab_core.sandbox.parsers.parse_doc import parse_docx
+
+    def _styled_p(style: str, text: str) -> str:
+        return f'<w:p><w:pPr><w:pStyle w:val="{style}"/></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>'
+
+    body = "".join([
+        _styled_p("Title", "PRIMARY TITLE ONE"),
+        _styled_p("Title", "STACKED TITLE TWO"),
+        _styled_p("Subtitle", "TENANT-SIDE ISSUES MEMO"),
+        _styled_p("Subtitle", "CONFIDENTIAL DRAFT"),
+        _styled_p("Author", "Jane Counsel"),
+        _styled_p("Date", "December 23, 2026"),
+        _styled_p("Abstract", "Executive abstract summary."),
+        _paragraph("Body paragraph follows."),
+    ])
+    path = tmp_path / "cover_styles.docx"
+    _write_docx_with_sections(path, sections=[[]], parts={}, body=body)
+
+    expected = [
+        "PRIMARY TITLE ONE",
+        "STACKED TITLE TWO",
+        "TENANT-SIDE ISSUES MEMO",
+        "CONFIDENTIAL DRAFT",
+        "Jane Counsel",
+        "December 23, 2026",
+        "Executive abstract summary.",
+        "Body paragraph follows.",
+    ]
+    for extractor in (read_file_as_text, lambda p: parse_docx(str(p))):
+        out = extractor(path)
+        for snippet in expected:
+            assert snippet in out, f"Missing {snippet!r} in output: {out[:400]!r}"
