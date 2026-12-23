@@ -1462,3 +1462,112 @@ def test_docx_leading_metadata_styles_preserved_by_scorer_and_sandbox_parser(tmp
         out = extractor(path)
         for snippet in expected:
             assert snippet in out, f"Missing {snippet!r} in output: {out[:400]!r}"
+
+
+def test_xlsx_uncached_formulas_and_equals_notes_recovered_without_nan(tmp_path):
+    """Uncached openpyxl formulas evaluate cleanly and `=`-prefixed prose/banners stay readable."""
+    import openpyxl
+    from lab_core.sandbox.parsers.parse_doc import parse_xlsx
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    assert ws is not None
+    ws.title = "Summary"
+    ws["A1"], ws["B1"], ws["C1"] = "Item", "Amount", "Notes"
+    ws["A2"], ws["B2"], ws["C2"] = "=== REVENUE SECTION ===", None, None
+    ws["A3"], ws["B3"], ws["C3"] = "Base Fee", 1200, "= $1,200 × 65% = $780 net after limitation"
+    ws["A4"], ws["B4"], ws["C4"] = "Adjustment", 300, "Standard"
+    ws["A5"], ws["B5"], ws["C5"] = "Total", "=SUM(B3:B4)", '=IF(B5>1000,"Above threshold","Below")'
+    ws["A6"], ws["B6"], ws["C6"] = "Rounded 65%", "=ROUND(B5*65%, 2)", "=XIRR(B3:B4, A3:A4)"
+
+    path = tmp_path / "uncached.xlsx"
+    wb.save(path)
+
+    for extractor in (read_deliverable_as_text, lambda p: parse_xlsx(str(p))):
+        out = extractor(path)
+        assert "=== REVENUE SECTION ===" in out
+        assert "$1,200 × 65% = $780 net after limitation" in out
+        assert "1500" in out
+        assert "Above threshold" in out
+        assert "975" in out
+        assert "=XIRR(B3:B4, A3:A4)" in out
+
+
+@pytest.mark.skipif(shutil.which("pandoc") is None, reason="docx conversion needs pandoc")
+def test_docx_word_numbering_materialized_on_headings_and_composite_clauses(tmp_path):
+    """Issue #210: Word w:numPr heading numbers (including style-linked, isLgl, and deleted-heading skips)
+    and composite/custom-label clause numbers survive pandoc in both scorer and sandbox parser."""
+    from lab_core.sandbox.parsers.parse_doc import parse_docx
+
+    xml_decl = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    styles_xml = (
+        f'{xml_decl}<w:styles xmlns:w="{_W_NS}">'
+        '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/>'
+        '<w:pPr><w:outlineLvl w:val="0"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr></w:style>'
+        '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/>'
+        '<w:pPr><w:outlineLvl w:val="1"/><w:numPr><w:ilvl w:val="1"/><w:numId w:val="1"/></w:numPr></w:pPr></w:style>'
+        "</w:styles>"
+    )
+    numbering_xml = (
+        f'{xml_decl}<w:numbering xmlns:w="{_W_NS}">'
+        '<w:abstractNum w:abstractNumId="10">'
+        '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="upperRoman"/><w:lvlText w:val="ARTICLE %1"/></w:lvl>'
+        '<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:isLgl/><w:lvlText w:val="Section %1.%2"/></w:lvl>'
+        "</w:abstractNum>"
+        '<w:abstractNum w:abstractNumId="20">'
+        '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="Clause %1."/></w:lvl>'
+        '<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1.%2"/></w:lvl>'
+        "</w:abstractNum>"
+        '<w:num w:numId="1"><w:abstractNumId w:val="10"/></w:num>'
+        '<w:num w:numId="2"><w:abstractNumId w:val="20"/></w:num>'
+        "</w:numbering>"
+    )
+    doc_xml = (
+        f'{xml_decl}<w:document xmlns:w="{_W_NS}"><w:body>'
+        '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>REPRESENTATIONS</w:t></w:r></w:p>'
+        '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Organization.</w:t></w:r></w:p>'
+        # Deleted Heading2 must NOT consume Section 1.2 in accept mode!
+        f'<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:rPr><w:del w:id="1" w:author="A" {_W_DATE}/></w:rPr></w:pPr>'
+        f'<w:del w:id="2" w:author="A" {_W_DATE}><w:r><w:delText>Deleted Section.</w:delText></w:r></w:del></w:p>'
+        '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Authority.</w:t></w:r></w:p>'
+        '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>Primary obligation.</w:t></w:r></w:p>'
+        '<w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>First sub-obligation.</w:t></w:r></w:p>'
+        '<w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>Second sub-obligation.</w:t></w:r></w:p>'
+        "</w:body></w:document>"
+    )
+
+    path = tmp_path / "numbered.docx"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(
+            "[Content_Types].xml",
+            f'{xml_decl}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+            '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'
+            "</Types>",
+        )
+        zf.writestr(
+            "_rels/.rels",
+            f'{xml_decl}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            f'<Relationship Id="rId1" Type="{_REL_TYPE}/officeDocument" Target="word/document.xml"/></Relationships>',
+        )
+        zf.writestr(
+            "word/_rels/document.xml.rels",
+            f'{xml_decl}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            f'<Relationship Id="rId1" Type="{_REL_TYPE}/styles" Target="styles.xml"/>'
+            f'<Relationship Id="rId2" Type="{_REL_TYPE}/numbering" Target="numbering.xml"/></Relationships>',
+        )
+        zf.writestr("word/styles.xml", styles_xml)
+        zf.writestr("word/numbering.xml", numbering_xml)
+        zf.writestr("word/document.xml", doc_xml)
+
+    for extractor in (read_deliverable_as_text, lambda p: parse_docx(str(p))):
+        out = extractor(path)
+        assert "# ARTICLE I REPRESENTATIONS" in out
+        assert "## Section 1.1 Organization." in out
+        assert "## Section 1.2 Authority." in out
+        assert "Clause 1. Primary obligation." in out
+        assert "1.1 First sub-obligation." in out
+        assert "1.2 Second sub-obligation." in out

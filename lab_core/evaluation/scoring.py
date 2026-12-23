@@ -24,11 +24,15 @@ import anthropic
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
-import pandas as pd
 import pdfplumber
 from markitdown import MarkItDown
 
 from lab_core.harness.adapters.anthropic import temperature_options
+from lab_core.sandbox.parsers.parse_doc import (
+    DOCX_START as _DOCX_START,
+    extract_xlsx_text,
+    prepare_docx_for_pandoc,
+)
 
 
 # ── File reading helpers ──────────────────────────────────────────────
@@ -53,17 +57,6 @@ _PANDOC_COMMENT_START_RE = re.compile(r'\{\.comment-start id="([^"]*)"')
 _BARE_AMPERSAND_RE = re.compile(r"&(?!(?:[A-Za-z][\w.-]*|#[0-9]+|#x[0-9A-Fa-f]+);)")
 # Claude model that matches deliverable names to output files when name matching fails.
 _LLM_MATCH_MODEL = "claude-sonnet-4-6"
-# pandoc reads leading Title, Subtitle, Author, Date and Abstract paragraphs as metadata, which it
-# does not print. After this paragraph they are not leading, so pandoc prints them.
-_DOCX_START = "LAB-DOCUMENT-START"
-_DOCX_BODY_TAG_RE = re.compile(rb"<w:body\b[^>]*>")
-# The opening tag of a tracked change, split after its name. pandoc drops the text of a tracked
-# change that has no id or no author.
-_DOCX_CHANGE_TAG_RE = re.compile(rb"""(<w:(?:ins|del|moveFrom|moveTo)\b)((?:[^>"']|"[^"]*"|'[^']*')*>)""")
-_DOCX_CHANGE_DEFAULTS = (
-    (re.compile(rb"\bw:id\s*="), b' w:id="0"'),
-    (re.compile(rb"\bw:author\s*="), b' w:author=""'),
-)
 
 
 @dataclass(frozen=True)
@@ -332,44 +325,27 @@ class DeliverableReadError(RuntimeError):
     """A deliverable could not be converted to text, so it cannot be graded."""
 
 
-def _copy_docx_for_pandoc(path: Path, folder: Path) -> Path:
+def _copy_docx_for_pandoc(path: Path, folder: Path, *, track_changes: DocxTrackChanges = DocxTrackChanges.ACCEPT) -> Path:
     """Write a copy of a .docx file from which pandoc prints all the body text, and return its path.
 
-    The copy starts with a `_DOCX_START` paragraph, and each of its tracked changes has an
-    id and an author. Returns `path` when the file is not a readable .docx package.
+    Delegates to `lab_core.sandbox.parsers.parse_doc.prepare_docx_for_pandoc` so the
+    host grader and the in-sandbox `parse-doc` parser share one implementation.
     """
-    def add_missing_attributes(tag: re.Match[bytes]) -> bytes:
-        name, attributes = tag.groups()
-        missing = (default for given, default in _DOCX_CHANGE_DEFAULTS if not given.search(attributes))
-        return name + b"".join(missing) + attributes
-
-    start = f"<w:p><w:r><w:t>{_DOCX_START}</w:t></w:r></w:p>".encode()
-    copy = folder / "document.docx"
-    try:
-        with zipfile.ZipFile(path) as source, zipfile.ZipFile(copy, "w") as target:
-            for part in source.infolist():
-                content = source.read(part)
-                if part.filename.startswith("word/") and part.filename.endswith(".xml"):
-                    content = _DOCX_CHANGE_TAG_RE.sub(add_missing_attributes, content)
-                    content = _DOCX_BODY_TAG_RE.sub(lambda tag: tag[0] + start, content, count=1)
-                target.writestr(part.filename, content)
-    except Exception:
-        return path
-    return copy
+    return prepare_docx_for_pandoc(path, folder, track_changes=track_changes.value)
 
 
 def _extract_text(path: Path, *, track_changes: DocxTrackChanges) -> str:
     """Convert a file to plain text, letting conversion failures raise.
 
     Uses the same extraction methods as the agent harness (harness/tools.py):
-    pandoc for .docx, pandas for .xlsx, markitdown for .pptx, pdfplumber for .pdf. The
-    text of a .docx ends with the header, footer, and watermark text and the Word margin
-    comments that pandoc's output leaves out.
+    pandoc for .docx, openpyxl+pandas for .xlsx, markitdown for .pptx, pdfplumber for .pdf.
+    The text of a .docx ends with the header, footer, and watermark text and the Word
+    margin comments that pandoc's output leaves out.
     """
     suffix = path.suffix.lower()
     if suffix == ".docx":
         with tempfile.TemporaryDirectory() as folder:
-            source = _copy_docx_for_pandoc(path, Path(folder))
+            source = _copy_docx_for_pandoc(path, Path(folder), track_changes=track_changes)
             result = subprocess.run(
                 ["pandoc", str(source), "-t", "markdown", "--wrap=none", f"--track-changes={track_changes.value}"],
                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
@@ -384,12 +360,7 @@ def _extract_text(path: Path, *, track_changes: DocxTrackChanges) -> str:
         headers_footers = _format_docx_headers_footers(_read_docx_headers_footers(path))
         return result.stdout + headers_footers + _format_docx_comments(comments)
     if suffix == ".xlsx":
-        sheets = pd.read_excel(path, sheet_name=None)
-        parts = []
-        for sheet_name, df in sheets.items():
-            parts.append(f"=== Sheet: {sheet_name} ===")
-            parts.append(df.to_string(index=False))
-        return "\n".join(parts)
+        return extract_xlsx_text(path)
     if suffix == ".pptx":
         # A .pptx is a zip package. markitdown converts any other content as plain
         # text, which would grade a corrupt deck as its raw bytes.
