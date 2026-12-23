@@ -289,7 +289,9 @@ class TestRubricScoring:
         result = score_rubric(criteria, run_dir, judge, "Test task", parallel=1, **kwargs)
 
         assert result.score == 1.0
-        assert [cmd[-1] for cmd in commands] == [expected_flag] * 2
+        # The deliverable converts once per scoring run and both criteria read that text.
+        assert [cmd[-1] for cmd in commands] == [expected_flag]
+        assert judge.evaluate_from_file.call_count == 2
 
     @pytest.mark.parametrize(
         ("kwargs", "expected_flag"),
@@ -1571,3 +1573,42 @@ def test_docx_word_numbering_materialized_on_headings_and_composite_clauses(tmp_
         assert "Clause 1. Primary obligation." in out
         assert "1.1 First sub-obligation." in out
         assert "1.2 Second sub-obligation." in out
+
+
+def test_score_rubric_warms_each_deliverable_group_before_the_rest_and_converts_once(tmp_path, monkeypatch):
+    """Cache-friendly scheduling: one criterion per deliverable set runs first; files convert once."""
+    import threading
+    from lab_core.evaluation import scoring
+
+    run_dir = tmp_path / "run"
+    (run_dir / "output").mkdir(parents=True)
+    (run_dir / "output" / "memo.md").write_text("Memo body.", encoding="utf-8")
+    (run_dir / "output" / "summary.md").write_text("Summary body.", encoding="utf-8")
+    criteria = [
+        {"id": f"C-{i:03d}", "title": f"T{i}", "match_criteria": "PASS if x. FAIL if not.",
+         "deliverables": ["memo.md"] if i % 2 else ["summary.md"]}
+        for i in range(1, 9)
+    ]
+    reads: list[str] = []
+    real_read = scoring.read_deliverable_as_text
+    monkeypatch.setattr(scoring, "read_deliverable_as_text",
+                        lambda p, **kw: (reads.append(p.name), real_read(p, **kw))[1])
+
+    order: list[str] = []
+    lock = threading.Lock()
+
+    class _Judge:
+        supports_cache_marker = True
+
+        def evaluate_from_file(self, prompt_name, variables, cache_marker=None):
+            assert cache_marker == "## Criterion"
+            with lock:
+                order.append(variables["criterion_title"])
+            return {"verdict": "pass", "reasoning": "ok"}
+
+    result = score_rubric(criteria, run_dir, _Judge(), "Task", parallel=4)
+
+    assert [c["id"] for c in result.criteria_results] == [c["id"] for c in criteria]
+    assert set(order[:2]) == {"T1", "T2"}  # first criterion of each deliverable group
+    assert sorted(reads) == ["memo.md", "summary.md"]
+    assert result.score == 1.0

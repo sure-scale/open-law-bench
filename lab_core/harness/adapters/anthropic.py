@@ -159,11 +159,37 @@ class AnthropicAdapter(ModelAdapter):
 
         return self._model_response(response)
 
-    def complete_json(self, prompt: str, json_schema: dict | None = None, schema_name: str = "reply") -> ModelResponse:
+    # The judge passes `cache_prefix` so the shared task + deliverable text is cached once per run.
+    supports_cache_prefix = True
+
+    def complete_json(
+        self,
+        prompt: str,
+        json_schema: dict | None = None,
+        schema_name: str = "reply",
+        *,
+        cache_prefix: str | None = None,
+    ) -> ModelResponse:
+        """Send one JSON-reply prompt.
+
+        When `cache_prefix` is a proper prefix of `prompt`, the prompt is sent as two
+        text blocks with the same text, and the first carries an ephemeral
+        `cache_control` breakpoint. Anthropic caches only marked prefixes, so this lets
+        repeated judge calls over one deliverable read it from cache (billed at 0.1x
+        input) instead of resending it in full. Prefixes below the model's minimum
+        cacheable length are simply not cached.
+        """
+        if cache_prefix and len(cache_prefix) < len(prompt) and prompt.startswith(cache_prefix):
+            content: str | list[dict[str, Any]] = [
+                {"type": "text", "text": cache_prefix, "cache_control": {"type": "ephemeral"}},
+                {"type": "text", "text": prompt[len(cache_prefix):]},
+            ]
+        else:
+            content = prompt
         kwargs: dict[str, Any] = {
             "model": self.model,
             "max_tokens": self.max_tokens,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": [{"role": "user", "content": content}],
             **self._request_kwargs(),
         }
         if json_schema is not None:

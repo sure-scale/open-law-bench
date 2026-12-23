@@ -79,6 +79,8 @@ class JudgeUsage:
 
 
 class Judge:
+    # score_rubric passes `cache_marker` only to judges that declare this.
+    supports_cache_marker = True
     """LLM-as-judge that evaluates agent outputs against rubric criteria."""
 
     def __init__(self, model: str | ModelAdapter = "claude-sonnet-4-6"):
@@ -96,6 +98,7 @@ class Judge:
 
     def evaluate(
         self, prompt_template: str, variables: dict, temperature: float | None = None, _retries: int = 2,
+        *, cache_marker: str | None = None,
     ) -> dict:
         """Send a formatted prompt to the judge and parse the JSON response.
 
@@ -104,21 +107,36 @@ class Judge:
             variables: Dict of values to format into the template.
             temperature: Sampling temperature, sent only to models that accept it. Defaults to
                 the adapter's temperature, which is 0.0 for a judge created from a model ID.
+            cache_marker: Literal text in `prompt_template` where the per-call part begins.
+                Everything before it is offered to adapters that support explicit prompt
+                caching as a cacheable prefix. The prompt text sent is unchanged.
 
         Returns:
             Parsed JSON dict from the judge's response.
         """
         prompt = prompt_template.format(**variables)
+        cache_prefix = None
+        if cache_marker and cache_marker in prompt_template:
+            cache_prefix = prompt_template[: prompt_template.index(cache_marker)].format(**variables)
+            if not prompt.startswith(cache_prefix):
+                cache_prefix = None
         adapter = self.adapter
         if temperature is not None:
             adapter = copy.copy(adapter)
             adapter.temperature = temperature
+        cache_kwargs = (
+            {"cache_prefix": cache_prefix}
+            if cache_prefix and getattr(adapter, "supports_cache_prefix", False)
+            else {}
+        )
         last_err: Exception | None = None
         for attempt in range(_retries):
             # Use the schema on every attempt except the last.
             use_schema = adapter.accepts_json_schema and attempt < _retries - 1
             try:
-                response = adapter.complete_json(prompt, _VERDICT_SCHEMA if use_schema else None, "verdict")
+                response = adapter.complete_json(
+                    prompt, _VERDICT_SCHEMA if use_schema else None, "verdict", **cache_kwargs,
+                )
             except adapter.JSON_RETRY_ERRORS as e:
                 last_err = e
                 continue
@@ -148,19 +166,20 @@ class Judge:
             if response.cached_input_tokens is not None:
                 self.usage.cached_input_tokens = (self.usage.cached_input_tokens or 0) + response.cached_input_tokens
 
-    def evaluate_from_file(self, prompt_name: str, variables: dict) -> dict:
+    def evaluate_from_file(self, prompt_name: str, variables: dict, *, cache_marker: str | None = None) -> dict:
         """Load a prompt template from prompts/ dir and evaluate.
 
         Args:
             prompt_name: Filename (without .md) in the prompts directory.
             variables: Dict of values to format into the template.
+            cache_marker: See `evaluate`.
 
         Returns:
             Parsed JSON dict from the judge's response.
         """
         path = PROMPTS_DIR / f"{prompt_name}.txt"
         template = path.read_text(encoding="utf-8")
-        return self.evaluate(prompt_template=template, variables=variables)
+        return self.evaluate(prompt_template=template, variables=variables, cache_marker=cache_marker)
 
     @staticmethod
     def _parse_verdict(text: str) -> dict:

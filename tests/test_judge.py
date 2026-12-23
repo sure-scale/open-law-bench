@@ -380,3 +380,74 @@ class TestJudgeWithAnyAdapter:
         judge.evaluate("Grade this", {})
 
         assert [temperature for _, _, temperature in adapter.requests] == [0.9, 0.3]
+
+
+def test_anthropic_complete_json_marks_cache_prefix_without_changing_text():
+    from lab_core.harness.adapters.anthropic import AnthropicAdapter
+
+    client = MagicMock()
+    with patch("lab_core.harness.adapters.anthropic.anthropic.Anthropic", return_value=client):
+        adapter = AnthropicAdapter("claude-sonnet-4-6")
+    prefix, rest = "## Task\nT\n\n## Agent's Output\nLong memo\n\n", "## Criterion\nC-1"
+
+    adapter.complete_json(prefix + rest, cache_prefix=prefix)
+
+    content = client.with_options.return_value.messages.stream.call_args.kwargs["messages"][0]["content"]
+    assert content[0] == {"type": "text", "text": prefix, "cache_control": {"type": "ephemeral"}}
+    assert content[1] == {"type": "text", "text": rest}
+    assert "".join(block["text"] for block in content) == prefix + rest
+
+
+def test_anthropic_complete_json_ignores_a_prefix_that_does_not_match():
+    from lab_core.harness.adapters.anthropic import AnthropicAdapter
+
+    client = MagicMock()
+    with patch("lab_core.harness.adapters.anthropic.anthropic.Anthropic", return_value=client):
+        adapter = AnthropicAdapter("claude-sonnet-4-6")
+
+    adapter.complete_json("whole prompt", cache_prefix="other")
+
+    kwargs = client.with_options.return_value.messages.stream.call_args.kwargs
+    assert kwargs["messages"][0]["content"] == "whole prompt"
+
+
+def test_judge_offers_template_prefix_only_to_cache_capable_adapters():
+    seen: list[dict] = []
+
+    class _Adapter(ModelAdapter):
+        accepts_json_schema = False
+        supports_cache_prefix = True
+
+        def __init__(self):
+            self.temperature = 0.0
+            self.model = "fake-cache-judge"
+
+        def chat(self, messages, tools):  # pragma: no cover - unused
+            raise NotImplementedError
+
+        def make_tool_result_messages(self, results):  # pragma: no cover - unused
+            raise NotImplementedError
+
+        def make_system_message(self, content):  # pragma: no cover - unused
+            raise NotImplementedError
+
+        def make_user_message(self, content):  # pragma: no cover - unused
+            raise NotImplementedError
+
+        def complete_json(self, prompt, json_schema=None, schema_name="reply", **kwargs):
+            seen.append({"prompt": prompt, **kwargs})
+            return ModelResponse(message={}, tool_calls=[], text='{"verdict": "pass", "reasoning": "ok"}',
+                                 input_tokens=1, output_tokens=1)
+
+    template = "## Task\n{task}\n\n## Agent's Output\n{out}\n\n## Criterion\n{crit}\n"
+    variables = {"task": "T {x}", "out": "## Criterion inside output", "crit": "C-1"}
+    Judge(_Adapter()).evaluate(template, variables, cache_marker="## Criterion")
+
+    expected_prompt = template.format(**variables)
+    assert seen[0]["prompt"] == expected_prompt
+    assert seen[0]["cache_prefix"] == "## Task\nT {x}\n\n## Agent's Output\n## Criterion inside output\n\n"
+    assert expected_prompt.startswith(seen[0]["cache_prefix"])
+
+    _Adapter.supports_cache_prefix = False
+    Judge(_Adapter()).evaluate(template, variables, cache_marker="## Criterion")
+    assert "cache_prefix" not in seen[1]

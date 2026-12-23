@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from enum import StrEnum
@@ -57,6 +58,9 @@ _PANDOC_COMMENT_START_RE = re.compile(r'\{\.comment-start id="([^"]*)"')
 _BARE_AMPERSAND_RE = re.compile(r"&(?!(?:[A-Za-z][\w.-]*|#[0-9]+|#x[0-9A-Fa-f]+);)")
 # Claude model that matches deliverable names to output files when name matching fails.
 _LLM_MATCH_MODEL = "claude-sonnet-4-6"
+# Where the per-criterion part of prompts/rubric_criterion.txt begins. The text before it
+# (task title + agent output) is identical for every criterion over the same deliverables.
+_CRITERION_CACHE_MARKER = "## Criterion"
 
 
 @dataclass(frozen=True)
@@ -796,6 +800,23 @@ def score_rubric(
     # Pre-load full output for tasks without per-criterion deliverables
     full_output = None
     full_output_error: DeliverableReadError | None = None
+    # Each deliverable is converted once per scoring run, not once per criterion.
+    conversions: dict[Path, str | DeliverableReadError] = {}
+    conversions_lock = threading.Lock()
+
+    def _read_cached(filepath: Path) -> str:
+        with conversions_lock:
+            cached = conversions.get(filepath)
+        if cached is None:
+            try:
+                cached = read_deliverable_as_text(filepath, track_changes=track_changes)
+            except DeliverableReadError as e:
+                cached = e
+            with conversions_lock:
+                conversions.setdefault(filepath, cached)
+        if isinstance(cached, DeliverableReadError):
+            raise cached
+        return cached
     if any(not (c.get("deliverables") and resolved_map) for c in criteria):
         try:
             full_output = _load_all_output(output_dir, track_changes=track_changes)
@@ -815,7 +836,7 @@ def score_rubric(
                     sections.append(f"## Agent Output: {name}\n(File not found: {filename})")
                     continue
                 try:
-                    content = read_deliverable_as_text(filepath, track_changes=track_changes)
+                    content = _read_cached(filepath)
                 except DeliverableReadError as e:
                     return CriterionResult(
                         id=criterion["id"],
@@ -849,6 +870,11 @@ def score_rubric(
         else:
             agent_output = full_output
 
+        judge_kwargs = (
+            {"cache_marker": _CRITERION_CACHE_MARKER}
+            if getattr(judge, "supports_cache_marker", False) is True
+            else {}
+        )
         try:
             result = judge.evaluate_from_file(
                 prompt_name="rubric_criterion",
@@ -858,6 +884,7 @@ def score_rubric(
                     "criterion_title": criterion["title"],
                     "match_criteria": criterion["match_criteria"],
                 },
+                **judge_kwargs,
             )
         except Exception as e:
             return CriterionResult(
@@ -883,8 +910,25 @@ def score_rubric(
             reasoning=result.get("reasoning", ""),
         )
 
+    # Judge calls that share a deliverable set share a prompt prefix. Grading one criterion
+    # per set first lets the provider cache that prefix before the rest run concurrently;
+    # otherwise every concurrent call misses the cache (and, on Anthropic, pays to write it).
+    # Results keep rubric order.
+    def _prefix_group(criterion: dict) -> tuple[str, ...]:
+        names = criterion.get("deliverables", [])
+        return tuple(names) if (names and resolved_map) else ("__all_output__",)
+
+    first_of_group: dict[tuple[str, ...], int] = {}
+    for index, criterion in enumerate(criteria):
+        first_of_group.setdefault(_prefix_group(criterion), index)
+    warm = sorted(first_of_group.values())
+    rest = [i for i in range(len(criteria)) if i not in set(warm)]
+    results_by_index: dict[int, CriterionResult] = {}
     with ThreadPoolExecutor(max_workers=max(parallel, 1)) as pool:
-        criteria_results = list(pool.map(_score_one, criteria))
+        for batch in (warm, rest):
+            for index, result in zip(batch, pool.map(lambda i: _score_one(criteria[i]), batch)):
+                results_by_index[index] = result
+    criteria_results = [results_by_index[i] for i in range(len(criteria))]
 
     # All-pass grading: task scores 1.0 only if every criterion passed.
     n_total = len(criteria_results)
