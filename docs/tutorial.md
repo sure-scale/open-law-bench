@@ -1,6 +1,6 @@
 # Tutorial
 
-This tutorial walks through Harvey Labs end to end: setting up your environment, giving an agent a realistic legal assignment, watching it work through a matter file, and evaluating the final work product against expert-written rubric criteria.
+This tutorial walks through OpenLawBench end to end: setting up your environment, giving an agent a realistic legal assignment, watching it work through a matter file, and evaluating the final work product against expert-written rubric criteria.
 
 The whole flow takes about 20 minutes for a small model run, most of it waiting for the agent and judge calls. By the end, you will know how to run any task in the benchmark, swap models, grade outputs, inspect reports, and plan larger sweeps.
 
@@ -28,8 +28,8 @@ It includes 13 synthetic matter documents and a 50-criterion rubric.
 Clone the repository and run `scripts/setup.sh`:
 
 ```bash
-git clone https://github.com/harveyai/harvey-labs.git
-cd harvey-labs && ./scripts/setup.sh
+git clone https://github.com/sure-scale/open-law-bench.git
+cd open-law-bench && ./scripts/setup.sh
 ```
 
 The first run takes a few minutes. Subsequent runs can be set up in seconds.
@@ -209,13 +209,13 @@ By default, the evaluator:
 5. Writes per-judge score files and `scores_dual.json`.
 6. Generates `report.html`.
 
-The headline score is all-pass:
+The per-task score is the fraction of criteria passed:
 
 ```text
-score = 1.0 if every criterion passed else 0.0
+score = n_passed / n_criteria
 ```
 
-That sounds harsh, but it is intentional. In legal work, missing one material red flag can matter more than getting many easy points right. The criterion pass rate is still reported as a diagnostic so you can see whether a failed run missed one issue or many.
+Multi-task leaderboards rank models by Macro Criterion Score (giving every task equal weight) while reporting strict completion tiers (`All-pass`, `≤1 Miss`, `≤2 Miss`) and pooled micro criterion pass rate alongside it.
 
 ### Standard dual judging
 
@@ -275,7 +275,7 @@ results/<run-id>/report.html
 
 The report shows:
 
-- Overall all-pass score
+- Overall criterion score (`0.00–1.00`) and strict-tier badge (`ALL PASS` / `MISSED N`)
 - Criteria passed and failed
 - Document coverage
 - Judge model
@@ -424,20 +424,22 @@ uv run python -m lab_core.evaluation.compare --all
 
 Dashboards summarize:
 
-- All-pass rate
-- Pooled criterion pass rate
-- Per-criterion heatmaps
+- Macro criterion score (headline ranking)
+- Strict completion tiers (`All-pass`, `≤1 Miss`, `≤2 Miss`)
+- Pooled (micro) criterion pass rate
+- Exact vs. fuzzy deliverable match share
+- Per-criterion and per-task heatmaps
 - Document coverage
 - Tokens and wall-clock time
 - Estimated cost
 
-The all-pass rate is the headline metric. Criterion pass rate is the diagnostic that explains how close a model came when it did not all-pass.
+Macro criterion score is the headline metric (giving every task equal weight across a continuous 0–100% spectrum), while `All-pass`, `≤1 Miss`, and `≤2 Miss` track strict review-readiness bars.
 
 ---
 
 ## Step 12: Explore The Full Benchmark
 
-Harvey Labs currently includes 2,010 tasks across 27 practice areas.
+OpenLawBench currently includes 2,012 tasks across 28 practice areas (including the 22-task primary-source-verified `verified-v1` subset and 2 public LAB 2.0 samples).
 
 ```bash
 uv run python -m lab_core.utils.list_tasks

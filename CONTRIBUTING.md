@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve **Open Legal Agent Bench** (community fork of `harveyai/harvey-labs`, MIT License). Every change to tasks, rubrics, grading, or the harness is reviewed against a strict, evidence-backed neutrality bar.
+Thanks for helping improve **OpenLawBench** (`sure-scale/open-law-bench`, community fork of `harveyai/harvey-labs`, MIT License). Every change to tasks, rubrics, grading, or the harness is reviewed against a strict, evidence-backed neutrality bar.
 
 ## Evidence-Backed Review Bar
 
@@ -14,7 +14,7 @@ Thanks for helping improve **Open Legal Agent Bench** (community fork of `harvey
 ## Ways to Contribute
 
 1. **[Add or improve a benchmark task](#add-a-task)** - Write or refine task instructions, source documents, deliverables, and rubric criteria.
-2. **[Write sharper rubrics](#write-good-rubrics)** - Make grading criteria more concrete, auditable, and aligned with the all-pass scoring model.
+2. **[Write sharper rubrics](#write-good-rubrics)** - Make grading criteria more concrete, auditable, and free of ambiguity.
 3. **[Add a model adapter](#add-a-model-adapter)** - Integrate a new LLM provider into the harness.
 4. **[Run evaluations and sweeps](#run-sweeps)** - Compare models, diagnose failures, and generate evaluation reports.
 5. **[Update documentation](#documentation-changes)** - Keep tutorials, architecture notes, and examples current with the code.
@@ -30,7 +30,7 @@ Thanks for helping improve **Open Legal Agent Bench** (community fork of `harvey
 ## Repository Layout
 
 ```text
-harvey-labs/
+open-law-bench/
 ├── tasks/                 # Benchmark tasks and synthetic matter documents
 ├── lab_core/              # The `lab-core` package (published as a wheel per release)
 │   ├── harness/           # Agent loop, tools, skills, and model adapters
@@ -103,7 +103,7 @@ Field notes:
 
 ## Write Good Rubrics
 
-Each criterion is pass/fail. The task receives `1.0` only when every criterion passes.
+Each criterion is pass/fail. Per-task `score` is the fraction of criteria passed (`0.0–1.0`), aggregated across tasks via Macro Criterion Score (equal weight per task) alongside strict completion tiers (`≤2 Miss`, `≤1 Miss`, and `100% All-Pass`).
 
 Good criteria are specific and auditable:
 
@@ -115,7 +115,7 @@ Good criteria are specific and auditable:
 - Name the required fact, issue, clause, calculation, deadline, or drafting move, including expected numbers, dates, parties, and thresholds when relevant.
 - State common failure modes in the `FAIL if` language.
 - Scope criteria to the deliverable files the judge should read.
-- Avoid "nice to have" padding. All-pass scoring treats every criterion as launch-critical.
+- Avoid "nice to have" padding. Every criterion carries equal weight in the task score and strict completion tiers (`≤2 Miss`, `≤1 Miss`, `All-Pass`).
 
 Do not add legacy `weight` fields. Criteria are equally weighted under the current scoring scheme.
 

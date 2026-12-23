@@ -1175,10 +1175,12 @@ class TestEvalPrompts:
 
     def test_rubric_criterion_prompt_exists(self):
         assert (self.EVAL_PROMPTS / "rubric_criterion.txt").exists()
+        assert (self.EVAL_PROMPTS / "decisions_register_check.txt").exists()
 
     def test_only_expected_prompts(self):
-        """Only the rubric_criterion prompt should exist."""
+        """Only the expected rubric and Decisions Register evaluation prompts should exist."""
         prompt_files = sorted(f.name for f in self.EVAL_PROMPTS.glob("*.txt"))
         assert prompt_files == [
+            "decisions_register_check.txt",
             "rubric_criterion.txt",
         ]

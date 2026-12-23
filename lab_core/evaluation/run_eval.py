@@ -111,9 +111,19 @@ def evaluate_run(run_id: str, task: str, judge: Judge, parallel: int = 6) -> dic
     n_passed = sum(1 for c in result.criteria_results if c["verdict"] == "pass")
     all_pass = n_criteria > 0 and n_passed == n_criteria
 
+    dr = result.decisions_register
+    dr_note = ""
+    if dr and dr.get("n_failed", 0) > 0:
+        dr_note = (
+            f"  Decisions Register: {dr['n_justified']} considered & justified, "
+            f"{dr['n_considered_unjustified']} considered (not justified), "
+            f"{dr['n_unconsidered']} unconsidered."
+        )
+
     summary = (
-        f"{n_passed}/{n_criteria} criteria passed."
-        + ("  ALL-PASS." if all_pass else f"  Missed {n_criteria - n_passed} — task FAIL.")
+        f"{n_passed}/{n_criteria} criteria passed ({result.score * 100:.1f}%)."
+        + ("  ALL-PASS." if all_pass else f"  Missed {n_criteria - n_passed}.")
+        + dr_note
         + (f"  {result.n_grading_errors} could not be graded." if result.n_grading_errors else "")
     )
 
@@ -133,6 +143,8 @@ def evaluate_run(run_id: str, task: str, judge: Judge, parallel: int = 6) -> dic
         "judge_model": judge.model,
         "scored_at": datetime.now(timezone.utc).isoformat(),
     }
+    if dr is not None:
+        scores["decisions_register"] = dr
 
     # Load cost info and doc coverage from metrics.json
     metrics_path = run_dir / "metrics.json"
@@ -242,6 +254,20 @@ def evaluate_run_dual(
         "dual_all_pass_rate": dual_ap,
         "all_pass": dual_ap == 1.0,
     }
+    dr_per_judge = {
+        model: scores["decisions_register"]
+        for model, scores in per_judge.items()
+        if isinstance(scores.get("decisions_register"), dict)
+    }
+    if dr_per_judge:
+        first_dr = next(iter(dr_per_judge.values()))
+        aggregate["decisions_register"] = {
+            "file": first_dr.get("file", "decisions_register.md"),
+            "per_judge": dr_per_judge,
+            "dual_n_considered": sum(d.get("n_considered", 0) for d in dr_per_judge.values()) / len(dr_per_judge),
+            "dual_n_justified": sum(d.get("n_justified", 0) for d in dr_per_judge.values()) / len(dr_per_judge),
+            "dual_n_unconsidered": sum(d.get("n_unconsidered", 0) for d in dr_per_judge.values()) / len(dr_per_judge),
+        }
     if tiebreaker_model is not None:
         aggregate["tiebreaker"] = _break_ties(
             run_id=run_id, task=task, per_judge=per_judge,
@@ -273,6 +299,7 @@ def _break_ties(*, run_id: str, task: str, per_judge: dict[str, dict], tiebreake
             judge=judge,
             task_desc=config["title"],
             parallel=parallel,
+            check_decisions_register=False,
         )
         third = {c["id"]: c["verdict"] for c in result.criteria_results}
         judge_usage = getattr(judge, "usage", None)
@@ -323,6 +350,13 @@ def _print_dual_summary(aggregate: dict) -> None:
     print()
     print(f"  Dual criterion-pass: {aggregate['dual_criterion_pass'] * 100:.1f}%")
     print(f"  Dual all-pass:       {aggregate['dual_all_pass_rate'] * 100:.1f}%")
+    if dr := aggregate.get("decisions_register"):
+        print(
+            f"  Decisions Register ({dr['file']}): "
+            f"{dr['dual_n_justified']:.1f} considered & justified, "
+            f"{dr['dual_n_considered'] - dr['dual_n_justified']:.1f} considered (not justified), "
+            f"{dr['dual_n_unconsidered']:.1f} unconsidered (avg across judges)"
+        )
     if tb := aggregate.get("tiebreaker"):
         print(
             f"  Tie-breaker ({tb['model']}): {tb['n_disputed']} disputed criteria; "

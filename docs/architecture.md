@@ -1,6 +1,6 @@
 # Architecture
 
-Harvey Labs is a filesystem-first benchmark harness. There is no database and no web service: tasks live under `tasks/`, runs live under `results/`, and reports are generated as static HTML.
+OpenLawBench is a filesystem-first benchmark harness. There is no database and no web service: tasks live under `tasks/`, runs live under `results/`, and reports are generated as static HTML.
 
 The system has three phases:
 
@@ -213,15 +213,17 @@ uv run python -m lab_core.evaluation.run_eval \
   `scores_dual.json` with a `custom-dual` profile tag.
 - Generates `report.html`.
 
-All tasks use all-pass rubric scoring:
+All tasks use continuous criterion-fraction rubric scoring:
 
 ```text
-score = 1.0 if every criterion passed else 0.0
+score = n_passed / n_criteria
 ```
+
+Multi-task leaderboards rank by macro criterion score (equal weight per task) and report strict completion tiers (`All-pass`, `≤1 Miss`, `≤2 Miss`) and pooled micro criterion pass rate alongside it.
 
 Each criterion is evaluated independently. The judge receives the task title, the scoped agent output for that criterion's deliverables, the criterion title, and the criterion's `match_criteria`.
 
-There is no separate golden answer file. The `match_criteria` text is the evaluation standard.
+There is no separate golden answer file. The `match_criteria` text is the evaluation standard. If the agent wrote `output/decisions_register.md` (invited in `system_prompt.md` for genuine legal/drafting judgment calls), it is isolated from deliverable matching and Step-1 grading; failed criteria undergo a cached second-pass audit (`decisions_register_check.txt`) tagging misses as `considered_justified`, `considered_unjustified`, or `unconsidered` in `scores.json` / `report.html` without altering the primary `score` or leaderboard ranking.
 
 ---
 
@@ -241,7 +243,7 @@ uv run python -m lab_core.evaluation.compare --area <practice-area>
 uv run python -m lab_core.evaluation.compare --all
 ```
 
-Dashboards summarize all-pass rate, pooled criterion pass rate, criteria-level heatmaps, document coverage, token usage, latency, and estimated cost.
+Dashboards summarize macro criterion score (headline), strict completion tiers (`All-pass`, `≤1 Miss`, `≤2 Miss`), pooled micro criterion pass rate, deliverable exact/fuzzy match shares, criteria-level heatmaps, document coverage, token usage, latency, and estimated cost.
 
 Comparison commands exit nonzero when no matching scored runs are available and
 no dashboard can be generated. Existing dashboard files do not indicate that a

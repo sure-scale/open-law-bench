@@ -117,7 +117,7 @@ def leaderboard_table(
     col_labels = [
         "#",
         "Model",
-        "Score",
+        "Score (macro)" if is_aggregated else "Score",
         "All-pass (macro)" if is_aggregated else "All-pass",
     ]
     if is_aggregated:
@@ -565,7 +565,10 @@ def rubric_vs_allpass_bars(
         aggregated: Entries from `_aggregate_across_tasks` — must contain
             all-pass and criterion-pass rates plus model metadata.
     """
-    sorted_rows = sorted(aggregated, key=lambda r: -r.get("all_pass_rate", 0))
+    sorted_rows = sorted(
+        aggregated,
+        key=lambda r: -r.get("score", r.get("criterion_pass_rate_macro", r.get("all_pass_rate", 0))),
+    )
     labels = [r["pretty_label"] for r in sorted_rows]
     colors = [_color_for(model_id=r["model"]) for r in sorted_rows]
 
@@ -699,11 +702,11 @@ def all_pass_distribution(
         if r["total_criteria"] > 0:
             by_label[r["pretty_label"]].append(r["passed"] / r["total_criteria"])
 
-    # sort configs by descending all-pass rate, then mean
+    # sort configs by descending mean criterion pass rate, then all-pass rate
     def _sort_key(kv):
         rates = kv[1]
         all_pass = sum(1 for x in rates if x >= 1.0) / len(rates)
-        return (-all_pass, -sum(rates) / len(rates))
+        return (-sum(rates) / len(rates), -all_pass)
 
     ordered = sorted(by_label.items(), key=_sort_key)
     labels = [k for k, _ in ordered]

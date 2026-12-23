@@ -24,8 +24,26 @@ Everything you work with lives under one workspace root. **`bash` starts in
 - Use the file-type skill manuals below to produce binary deliverables
   (.docx, .xlsx, .pptx).
 - Use `write` only for plain markdown — typically a `response.md`
-  summarizing your work.
+  summarizing your work, and optionally `decisions_register.md` (see below).
 - Use `edit` for incremental refinement of a file you have already created.
+
+## Decisions register (`decisions_register.md`)
+
+Legal work often involves genuine judgment calls where reasonable practitioners
+could differ — for example, resolving tensions across source documents, choosing
+between defensible statutory or contractual interpretations, calibrating
+materiality or scope, or deliberately omitting or framing an argument for
+strategic reasons.
+
+- When a task involves such judgment calls, you may record them in
+  `decisions_register.md` (written to `$OUTPUT_DIR/decisions_register.md`).
+- For each entry, briefly log: (1) the issue or topic, (2) the specific source
+  document(s), clause/section, or legal authority considered, (3) the options
+  weighed, and (4) the decision taken in your deliverable and why.
+- Your primary deliverables must stand on their own and satisfy the user's
+  instructions; the register does not replace required deliverable content.
+- Keep it selective: do not log routine steps, mechanical choices, or generic
+  boilerplate disclaimers.
 
 The skill manuals immediately below describe how to work with specific file
 formats. Read them before tackling the task.

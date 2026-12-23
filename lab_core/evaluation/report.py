@@ -63,6 +63,7 @@ def _normalize_dual_scores(dual: dict) -> dict:
         criterion_id = criterion["id"]
         verdicts = []
         reasonings = []
+        dr_entries: list[tuple[str, str, str]] = []
         for judge_model in judges:
             judge_criterion = by_judge.get(judge_model, {}).get(criterion_id)
             if judge_criterion is None:
@@ -71,22 +72,49 @@ def _normalize_dual_scores(dual: dict) -> dict:
             reasonings.append(
                 f"[{judge_model}] {judge_criterion.get('reasoning', '')}"
             )
-        merged_criteria.append({
+            if judge_criterion.get("decision_status"):
+                dr_entries.append((
+                    judge_model,
+                    str(judge_criterion["decision_status"]),
+                    str(judge_criterion.get("decision_reasoning", "")),
+                ))
+        merged_verdict = "pass" if verdicts and all(verdicts) else "fail"
+        merged_entry: dict = {
             "id": criterion_id,
             "title": criterion.get("title", criterion_id),
-            "verdict": "pass" if verdicts and all(verdicts) else "fail",
+            "verdict": merged_verdict,
             "reasoning": "\n\n".join(reasonings),
-        })
+        }
+        if merged_verdict == "fail" and dr_entries:
+            statuses = [st for _, st, _ in dr_entries]
+            if all(st == "considered_justified" for st in statuses):
+                merged_status = "considered_justified"
+            elif any(st in ("considered_justified", "considered_unjustified") for st in statuses):
+                merged_status = "considered_unjustified"
+            elif any(st == "error" for st in statuses):
+                merged_status = "error"
+            else:
+                merged_status = "unconsidered"
+            merged_entry["decision_status"] = merged_status
+            merged_entry["decision_reasoning"] = "\n\n".join(
+                f"[{jm}] ({st}) {rsn}" for jm, st, rsn in dr_entries
+            )
+        merged_criteria.append(merged_entry)
 
     doc_coverage = {}
     deliverable_matches = {}
+    dr_file: str | None = None
     for scores in per_judge.values():
         if not doc_coverage and scores.get("doc_coverage"):
             doc_coverage = scores["doc_coverage"]
         if not deliverable_matches and scores.get("deliverable_matches"):
             deliverable_matches = scores["deliverable_matches"]
+        if dr_file is None and isinstance(scores.get("decisions_register"), dict):
+            dr_file = scores["decisions_register"].get("file")
+    if dr_file is None and isinstance(dual.get("decisions_register"), dict):
+        dr_file = dual["decisions_register"].get("file")
 
-    return {
+    normalized = {
         "run_id": dual.get("run_id", ""),
         "task": dual.get("task", ""),
         "judge_model": " + ".join(judges),
@@ -96,6 +124,22 @@ def _normalize_dual_scores(dual: dict) -> dict:
         "doc_coverage": doc_coverage,
         "deliverable_matches": deliverable_matches,
     }
+    if dr_file is not None:
+        failed = [c for c in merged_criteria if c["verdict"] == "fail"]
+        n_just = sum(1 for c in failed if c.get("decision_status") == "considered_justified")
+        n_unjust = sum(1 for c in failed if c.get("decision_status") == "considered_unjustified")
+        n_uncons = sum(1 for c in failed if c.get("decision_status") == "unconsidered")
+        n_err = sum(1 for c in failed if c.get("decision_status") == "error")
+        normalized["decisions_register"] = {
+            "file": dr_file,
+            "n_failed": len(failed),
+            "n_considered": n_just + n_unjust,
+            "n_justified": n_just,
+            "n_considered_unjustified": n_unjust,
+            "n_unconsidered": n_uncons,
+            "n_errors": n_err,
+        }
+    return normalized
 
 
 def generate_report(run_id: str) -> Path:
@@ -143,25 +187,77 @@ def generate_report(run_id: str) -> Path:
             f"<ul>{''.join(rows_html)}</ul>\n"
         )
 
+    decisions_register_html = ""
+    dr = scores.get("decisions_register")
+    if isinstance(dr, dict):
+        reg_rel = str(dr.get("file") or "decisions_register.md")
+        output_root = (run_dir / "output").resolve()
+        reg_path = run_dir / "output" / reg_rel
+        reg_body_html = ""
+        try:
+            reg_path.resolve(strict=False).relative_to(output_root)
+            in_bounds = True
+        except ValueError:
+            in_bounds = False
+        if in_bounds and reg_path.is_file():
+            reg_text = reg_path.read_text(encoding="utf-8", errors="replace").strip()
+            if reg_text:
+                reg_body_html = (
+                    f"<details>\n"
+                    f"  <summary><span class=\"title\">View Agent's Decisions Register "
+                    f"(<code>{escape(reg_rel)}</code>)</span></summary>\n"
+                    f"  <div class=\"inner\"><pre class=\"register-pre\">{escape(reg_text)}</pre></div>\n"
+                    f"</details>\n"
+                )
+        decisions_register_html = (
+            f"<h2>Decisions Register Audit</h2>\n"
+            f"<p class=\"meta\">File: <code>{escape(reg_rel)}</code> &middot; "
+            f"Missed criteria: {dr.get('n_failed', 0)} &middot; "
+            f"Considered &amp; justified: <strong>{dr.get('n_justified', 0)}</strong> &middot; "
+            f"Considered (not justified): {dr.get('n_considered_unjustified', 0)} &middot; "
+            f"Unconsidered: {dr.get('n_unconsidered', 0)} "
+            f"<em>(audit signal only; primary Score is unadjusted)</em></p>\n"
+            f"{reg_body_html}"
+        )
+
+    _dr_badge_map = {
+        "considered_justified": ("badge-dr-justified", "Logged · Justified"),
+        "considered_unjustified": ("badge-dr-logged", "Logged · Not Justified"),
+        "unconsidered": ("badge-dr-unconsidered", "Unconsidered"),
+        "error": ("badge-missed", "Audit Error"),
+    }
+
     criteria_html = []
     for c in criteria:
         verdict = c["verdict"]
         badge_cls = "badge-found" if verdict == "pass" else "badge-missed"
         badge_text = {"pass": "PASS", "error": "ERROR"}.get(verdict, "FAIL")
-        reasoning = c.get("reasoning", "")
+        reasoning = escape(c.get("reasoning", ""))
+        dr_status = c.get("decision_status") if verdict == "fail" else None
+        dr_badge_html = ""
+        dr_field_html = ""
+        if dr_status in _dr_badge_map:
+            d_cls, d_lbl = _dr_badge_map[dr_status]
+            dr_badge_html = f'\n    <span class="badge {d_cls}">{d_lbl}</span>'
+            dr_reasoning = escape(c.get("decision_reasoning", ""))
+            dr_field_html = f"""
+    <div class="field">
+      <div class="field-label">Decisions Register audit</div>
+      <div class="reasoning">{dr_reasoning}</div>
+    </div>"""
 
         criteria_html.append(f"""
 <details>
   <summary>
-    <span class="badge {badge_cls}">{badge_text}</span>
-    <span class="title">{c.get('title', c.get('id', ''))}</span>
-    <span style="font-size:0.8rem;color:#999">{c.get('id', '')}</span>
+    <span class="badge {badge_cls}">{badge_text}</span>{dr_badge_html}
+    <span class="title">{escape(str(c.get('title', c.get('id', ''))))}</span>
+    <span style="font-size:0.8rem;color:#999">{escape(str(c.get('id', '')))}</span>
   </summary>
   <div class="inner">
     <div class="field">
       <div class="field-label">Judge reasoning</div>
       <div class="reasoning">{reasoning}</div>
-    </div>
+    </div>{dr_field_html}
   </div>
 </details>""")
 
@@ -200,8 +296,14 @@ def generate_report(run_id: str) -> Path:
             letter-spacing: 0.04em; flex-shrink: 0; }}
   .badge-found    {{ background: #d4edda; color: #155724; }}
   .badge-missed   {{ background: #f8d7da; color: #721c24; }}
+  .badge-dr-justified {{ background: #d1ecf1; color: #0c5460; }}
+  .badge-dr-logged {{ background: #fff3cd; color: #856404; }}
+  .badge-dr-unconsidered {{ background: #e9ecef; color: #495057; }}
   .badge-allpass  {{ background: #1a9850; color: #fff; font-size: 0.85rem; }}
   .badge-missed-any {{ background: #fdae61; color: #4a2a04; font-size: 0.85rem; }}
+  .register-pre {{ white-space: pre-wrap; word-break: break-word; margin: 0;
+                   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+                   font-size: 0.84rem; color: #333; }}
   .title {{ font-weight: 500; flex: 1; }}
   .field {{ margin-bottom: 10px; }}
   .field-label {{ font-size: 0.75rem; font-weight: 600; color: #666;
@@ -230,11 +332,12 @@ def generate_report(run_id: str) -> Path:
     <div class="value">
       <span class="badge {'badge-allpass' if all_pass else 'badge-missed-any'}">{'ALL PASS' if all_pass else f'MISSED {total - passed}'}</span>
     </div>
-    <div class="label">All-pass (every criterion)</div>
+    <div class="label">Strict Tier (All-Pass)</div>
   </div>
 </div>
 
 {deliverables_html}
+{decisions_register_html}
 <h2>Criteria ({passed} passed, {total - passed} failed)</h2>
 {"".join(criteria_html)}
 

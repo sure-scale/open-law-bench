@@ -129,13 +129,15 @@ class TestEvaluateRun:
         scores, _ = self._run_eval(setup, ["fail"] * 4)
         assert scores["score"] == 0.0
 
-    def test_partial_pass_scores_zero(self, setup):
-        """All-pass grading: any failed criterion -> task score 0.0, all_pass=False."""
+    def test_partial_pass_scores_fraction(self, setup):
+        """Continuous rubric grading: 2 of 4 passed -> score 0.5, all_pass=False."""
         scores, _ = self._run_eval(setup, ["pass", "pass", "fail", "fail"])
-        assert scores["score"] == 0.0
+        assert scores["score"] == pytest.approx(0.5)
         assert scores["all_pass"] is False
         assert scores["n_passed"] == 2
         assert scores["n_criteria"] == 4
+        assert "50.0%" in scores["summary"]
+        assert "Missed 2." in scores["summary"]
 
     def test_criteria_results_structure(self, setup):
         scores, _ = self._run_eval(setup, ["pass", "fail", "pass", "fail"])
@@ -558,6 +560,57 @@ class TestEvaluateRunDual:
             re.main()
         assert exc.value.code == 2
         assert expected_err in capsys.readouterr().err
+
+    def test_dual_eval_and_report_with_decisions_register_keeps_clean_score(
+        self,
+        setup,
+        monkeypatch,
+    ):
+        import lab_core.evaluation.report as report_mod
+        import lab_core.evaluation.run_eval as re
+
+        run_dir = setup / "test-run"
+        (run_dir / "output" / "decisions_register.md").write_text(
+            "# Decisions Register\n- Criterion 4: Weighed UCC § 2-207(2) knockout rule vs comment 3.",
+            encoding="utf-8",
+        )
+
+        class DualAuditJudge:
+            def __init__(self, model):
+                self.model = model
+
+            def evaluate_from_file(self, prompt_name, variables):
+                cnum = int(variables["criterion_title"].split()[-1])
+                if prompt_name == "rubric_criterion":
+                    verdict = "fail" if cnum in (3, 4) else "pass"
+                    return {"verdict": verdict, "reasoning": f"{self.model} {verdict}"}
+                assert prompt_name == "decisions_register_check"
+                if cnum == 4:
+                    return {
+                        "decision_status": "considered_justified",
+                        "reasoning": f"{self.model}: defensible UCC § 2-207 analysis logged.",
+                    }
+                return {
+                    "decision_status": "unconsidered",
+                    "reasoning": f"{self.model}: not mentioned in register.",
+                }
+
+        monkeypatch.setattr(re, "Judge", DualAuditJudge)
+
+        aggregate = re.evaluate_run_dual("test-run", "test-practice/test-task")
+        # Headline dual score remains strictly 2/4 = 0.5 (unadjusted by Decisions Register).
+        assert aggregate["dual_criterion_pass"] == pytest.approx(0.5)
+        assert aggregate["decisions_register"]["file"] == "decisions_register.md"
+        assert aggregate["decisions_register"]["dual_n_justified"] == pytest.approx(1.0)
+        assert aggregate["decisions_register"]["dual_n_unconsidered"] == pytest.approx(1.0)
+
+        report_path = report_mod.generate_report("test-run")
+        html = report_path.read_text(encoding="utf-8")
+        assert "Decisions Register Audit" in html
+        assert "Logged · Justified" in html
+        assert "Unconsidered" in html
+        assert "UCC § 2-207(2) knockout rule" in html
+        assert "audit signal only; primary Score is unadjusted" in html
 
 
 class TestJudgeModelResolution:

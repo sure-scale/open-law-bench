@@ -25,6 +25,7 @@ REQUIRED_MEMBERS = [
     "lab_core/harness/skills/xlsx/SKILL.md",
     "lab_core/evaluation/run_eval.py",
     "lab_core/evaluation/prompts/rubric_criterion.txt",
+    "lab_core/evaluation/prompts/decisions_register_check.txt",
     "lab_core/sandbox/sandbox.py",
     "lab_core/sandbox/Dockerfile",
     "lab_core/sandbox/install_pandoc.sh",

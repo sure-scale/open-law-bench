@@ -293,7 +293,10 @@ def _comparison_scores(scores_path: Path) -> dict:
         "scores": scores,
         "passed": passed,
         "total_criteria": total,
-        "criterion_pass_fraction": raw_scores.get("dual_criterion_pass", 0.0),
+        "criterion_pass_fraction": raw_scores.get(
+            "dual_criterion_pass",
+            passed / total if total else 0.0,
+        ),
         "all_pass": bool(raw_scores.get("all_pass", False)),
         "all_pass_score": raw_scores.get("dual_all_pass_rate", 0.0),
         "near_pass_1_score": _dual_near_pass(1),
@@ -380,7 +383,7 @@ def collect_runs(
             "effort": effort,
             "run_id": scores["run_id"],
             "task": task,
-            "score": comparison["all_pass_score"],
+            "score": comparison["criterion_pass_fraction"],
             "passed": comparison["passed"],
             "total_criteria": comparison["total_criteria"],
             "criterion_pass_fraction": comparison["criterion_pass_fraction"],
@@ -424,10 +427,10 @@ def _aggregate_across_tasks(
 ) -> list[dict]:
     """Aggregate per-model scores across multiple tasks.
 
-    Under all-pass grading, the primary leaderboard score is the all-pass rate.
-    A dual-judge task contributes the mean of its judges' binary all-pass
-    values. Both pooled-by-criterion and macro-by-task criterion pass rates are
-    reported as diagnostics.
+    The primary leaderboard score is the macro criterion pass rate (average
+    per-task criterion-pass fraction, giving every task equal weight). Pooled
+    (micro) criterion pass rate and strict completion tiers (All-Pass, <=1 miss,
+    <=2 misses) are reported alongside it.
     """
     # Group runs by model label
     by_model = {}
@@ -538,7 +541,7 @@ def _aggregate_across_tasks(
             "model": entry["model"],
             "effort": entry["effort"],
             "judge_profile": entry["judge_profile"],
-            "score": all_pass_rate,
+            "score": criterion_pass_rate_macro,
             # Preserve the existing key as the pooled (micro) diagnostic so
             # current charts and consumers remain backward compatible.
             "criterion_pass_rate": round(criterion_pass_rate_pooled, 4),
@@ -671,10 +674,10 @@ def compare_area(area: str, save_images: bool = False) -> Path | None:
 
     figs = {}
 
-    # Leaderboard (macro all-pass rate)
+    # Leaderboard (macro criterion score)
     figs["leaderboard"] = charts.leaderboard_table(
         runs=aggregated,
-        title=f"Leaderboard (macro all-pass rate): {area}",
+        title=f"Leaderboard (macro criterion score): {area}",
     )
 
     # Grouped bars
@@ -711,7 +714,7 @@ def compare_area(area: str, save_images: bool = False) -> Path | None:
             runs=cost_aggregated,
             x_field="cost",
             x_label="Total Cost (USD)",
-            y_label="All-pass rate — macro (equal weight per task)",
+            y_label="Criterion score — macro (equal weight per task)",
             title=f"Quality vs Cost: {area}",
         )
 
@@ -721,7 +724,7 @@ def compare_area(area: str, save_images: bool = False) -> Path | None:
             runs=aggregated,
             x_field="wall_clock",
             x_label="Total Latency (seconds)",
-            y_label="All-pass rate — macro (equal weight per task)",
+            y_label="Criterion score — macro (equal weight per task)",
             title=f"Quality vs Latency: {area}",
         )
 
@@ -832,8 +835,32 @@ def _compare_multi_task(
         title=rubric_vs_allpass_title,
     )
 
-    # Pareto plots — rubric score (micro criterion pass rate across criteria)
+    # Pareto plots — headline macro criterion score (equal weight per task)
     cost_aggregated = [a for a in aggregated if a.get("cost_known", True)]
+    macro_score_label = "Criterion score — macro (equal weight per task)"
+    if any(a["cost"] > 0 for a in cost_aggregated):
+        figs["pareto_macro_cost"] = charts.pareto_scatter(
+            runs=cost_aggregated,
+            x_field="cost",
+            x_label="Total Cost (USD; cheaper →)",
+            title=f"Macro criterion score vs. cost ({pareto_scope_label})",
+            y_field="score",
+            y_label=macro_score_label,
+            y_max=1.05,
+        )
+
+    if any(a["wall_clock"] > 0 for a in aggregated):
+        figs["pareto_macro_latency"] = charts.pareto_scatter(
+            runs=aggregated,
+            x_field="wall_clock",
+            x_label="Total Latency (seconds; faster →)",
+            title=f"Macro criterion score vs. latency ({pareto_scope_label})",
+            y_field="score",
+            y_label=macro_score_label,
+            y_max=1.05,
+        )
+
+    # Pareto plots — rubric score (micro criterion pass rate across criteria)
     if any(a["cost"] > 0 for a in cost_aggregated):
         figs["pareto_cost"] = charts.pareto_scatter(
             runs=cost_aggregated,
@@ -908,12 +935,12 @@ def compare_verified(save_images: bool = False) -> Path | None:
     return _compare_multi_task(
         runs,
         out_dir=paths.results_dir() / "comparisons" / "_verified",
-        leaderboard_title="Verified Subset Leaderboard (verified-v1, macro all-pass rate)",
+        leaderboard_title="Verified Subset Leaderboard (verified-v1, macro criterion score)",
         heatmap_title="Model Scores Across Verified Tasks (verified-v1)",
         bump_title="Ranking Across Verified Tasks (verified-v1)",
         radar_title="Model Profiles Across Verified Practice Areas",
-        all_pass_title="All-pass task completion (verified-v1)",
-        rubric_vs_allpass_title="Mean rubric score vs. all-pass completion (verified-v1)",
+        all_pass_title="Rubric pass-rate tier distribution (verified-v1)",
+        rubric_vs_allpass_title="Criterion score vs. all-pass completion (verified-v1)",
         pareto_scope_label="Verified Tasks",
         html_title="Verified Subset Comparison (verified-v1)",
         save_images=save_images,
@@ -930,12 +957,12 @@ def compare_all(save_images: bool = False) -> Path | None:
     return _compare_multi_task(
         runs,
         out_dir=paths.results_dir() / "comparisons" / "_global",
-        leaderboard_title="Global Leaderboard (macro all-pass rate)",
+        leaderboard_title="Global Leaderboard (macro criterion score)",
         heatmap_title="Model Scores Across All Tasks",
         bump_title="Ranking Across All Tasks",
         radar_title="Model Profiles Across Practice Areas",
-        all_pass_title="All-pass task completion (all tasks)",
-        rubric_vs_allpass_title="Mean rubric score vs. all-pass completion (all tasks)",
+        all_pass_title="Rubric pass-rate tier distribution (all tasks)",
+        rubric_vs_allpass_title="Criterion score vs. all-pass completion (all tasks)",
         pareto_scope_label="All Tasks",
         html_title="Global Comparison",
         save_images=save_images,

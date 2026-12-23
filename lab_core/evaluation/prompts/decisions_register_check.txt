@@ -1,0 +1,33 @@
+You are auditing a legal AI agent's Decisions Register for a rubric criterion that did NOT pass primary deliverable grading.
+
+Your job is NOT to change the PASS/FAIL verdict on the deliverable. Instead, determine whether the agent explicitly considered and logged this specific issue in its Decisions Register, and whether the logged decision reflects a substantively defensible legal, interpretive, or strategic judgment call rather than an oversight or error.
+
+## Task
+{task_description}
+
+## Agent's Decisions Register
+{decisions_register}
+
+## Failed Criterion
+**{criterion_title}**
+
+{match_criteria}
+
+### Primary Grader Failure Reasoning
+{failure_reasoning}
+
+## Classification Rules
+Classify this failed criterion into one of three categories:
+
+- **unconsidered**: The Decisions Register does not specifically address the underlying issue, document, clause, fact, or legal authority tested by this criterion. Generic or boilerplate disclaimers (for example, "omitted minor points for brevity" or "focused on material risks") ALWAYS count as `unconsidered`.
+- **considered_unjustified**: The Decisions Register specifically identifies and logs the issue, fact, clause, or authority tested by this criterion, showing the agent spotted it, BUT the agent's decision or rationale is factually contradicted by the matter record, makes a legal, citation, or calculation error, or violates an explicit mandatory instruction in the task.
+- **considered_justified**: The Decisions Register specifically cites the relevant facts, document provisions, or legal authority at issue, weighs the ambiguity or trade-off, and articulates a substantively defensible legal, interpretive, or strategic rationale for taking a different approach than the criterion expected (where the task did not mandate a single mechanical answer).
+
+Respond with JSON only:
+
+```json
+{{
+  "reasoning": "Brief audit explanation citing the relevant Decisions Register entry (or noting its absence) and why it is unconsidered, considered_unjustified, or considered_justified",
+  "decision_status": "unconsidered" | "considered_unjustified" | "considered_justified"
+}}
+```

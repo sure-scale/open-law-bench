@@ -87,27 +87,39 @@ For each criterion, the function:
 3. Otherwise, calls the LLM judge with the `rubric_criterion` prompt template, passing the task description, the scoped agent output, the criterion title, and the `match_criteria` text.
 4. The judge returns `"pass"` or `"fail"` with reasoning.
 
-The task score is binary, computed as:
+The task score is continuous (`0.0–1.0`), computed as the fraction of criteria passed:
 
+```text
+score = n_passed / n_criteria
 ```
-score = 1.0 if every criterion passed else 0.0
-```
 
-This is the **all-pass** grading scheme. A task is only marked pass if every rubric criterion passes — there is no partial credit at the task level. There is no partial credit within a criterion either: each one passes or fails. There is no golden reference output -- the judge evaluates the agent's work directly against the `match_criteria` description.
+There is no partial credit within an individual criterion: each criterion passes or fails against its `match_criteria` standard without requiring a separate golden reference file.
 
-**Why all-pass.** In legal production settings, a graded mean is misleading. A diligence memo that catches 95% of issues but misses one material one is not 95% useful — it's wrong. The operational question is "how often does the agent get everything right?" That is what the score answers, run-by-run.
+**Why continuous score + strict tiers.** Benchmark tasks contain ~44–90 criteria (median ~56). Under binary all-pass grading, passing 59/60 criteria received `0.0` — indistinguishable from 0/60 — and small single-criterion judge noise compounded across long rubrics. OpenLawBench uses continuous per-task criterion fraction (`score`) and ranks multi-task leaderboards by **Macro Criterion Score** (`criterion_pass_rate_macro`, equal weight per task), while reporting strict completion tiers (**`All-pass (macro)`**, **`≤1 Miss`**, and **`≤2 Miss`**) plus pooled micro criterion pass rate right alongside it.
 
-### Diagnostic: criterion pass rate
+### Strict tiers & diagnostic fields
 
-Every `scores.json` also records three diagnostic fields so you can see how close a model came when it didn't all-pass:
+Every `scores.json` also records explicit pass/count fields:
 
-- `all_pass` (bool) — `true` only if every rubric criterion passed (equivalent to `score == 1.0`)
+- `all_pass` (bool) — `true` only if every rubric criterion passed (`n_passed == n_criteria > 0`)
 - `n_criteria` (int) — total criteria evaluated
 - `n_passed` (int) — criteria the judge marked `pass`
 
-The comparison dashboard (`uv run python -m lab_core.evaluation.compare --all`) ranks configs by **all-pass rate** (share of runs where every criterion passed) and reports the **criterion pass rate** (passed criteria / total criteria, pooled across runs) as a diagnostic alongside it. The per-run HTML report surfaces an `ALL PASS` / `MISSED N` badge in the summary tile.
+The comparison dashboard (`uv run lab-compare --verified` or `--all`) ranks configs by **Macro Criterion Score** (`Score (macro)`) and displays **`All-pass (macro)`**, **`≤1 Miss`**, **`≤2 Miss`**, **`Passed (micro)`**, and **`Deliv. Exact/Fuzzy`** alongside it. The per-run HTML report surfaces both the continuous `0.00–1.00` score and an `ALL PASS` / `MISSED N` strict-tier badge.
 
-Rubric authors should keep this in mind: criteria that are "nice-to-have" padding drag down the all-pass rate without surfacing real quality signal. Rubrics should ideally contain the criteria that a supervising attorney would actually check before sending work to a client — nothing more.
+Rubric authors should still avoid "nice-to-have" padding: every criterion carries equal weight in the task score and directly affects the strict completion tiers.
+
+### Decisions Register Audit (`output/decisions_register.md`)
+
+Legal work frequently involves judgment calls where reasonable practitioners can differ (resolving document discrepancies, choosing between defensible interpretations, or omitting/framing arguments strategically).
+
+- The harness `system_prompt.md` invites agents to log genuine legal, interpretive, or drafting judgment calls in `output/decisions_register.md` (citing exact source documents/authority, options weighed, decision taken, and rationale).
+- `decisions_register.md` is excluded from fuzzy/extension deliverable matching and excluded from Step-1 deliverable grading so primary `pass`/`fail` verdicts and the benchmark `score` stay completely pure and ungameable.
+- Only when `output/decisions_register.md` is present and a criterion **fails** over a real deliverable does Step 2 run `decisions_register_check.txt` (with prompt caching over the shared task + register prefix) to classify the miss as:
+  - `unconsidered` — not specifically addressed in the register (including generic boilerplate disclaimers)
+  - `considered_unjustified` — explicitly logged, showing the agent spotted the issue, but factually/legally contradicted or against mandatory instructions
+  - `considered_justified` — explicitly logged with specific facts/authority and a substantively defensible legal or strategic rationale
+- These classifications appear in `scores.json`, `scores_dual.json`, and `report.html` (alongside the embedded register text) as an **audit signal only**—they never adjust `score` or leaderboard rankings, keeping leaderboards anchored on one clean score.
 
 ### Standard dual-judge profile
 
@@ -155,8 +167,9 @@ criterion diagnostics:
   criteria, giving each criterion equal weight.
 
 The existing `criterion_pass_rate` field remains an alias for the pooled value
-for backward compatibility. The canonical headline remains the averaged
-all-pass rate; strict both-agree all-pass is reported separately.
+for backward compatibility. The canonical leaderboard headline is
+`criterion_pass_rate_macro` (`score`), with averaged `all_pass_rate`, strict
+both-agree all-pass, `near_pass_1_rate`, and `near_pass_2_rate` reported alongside.
 
 ## Example Output
 
@@ -166,12 +179,12 @@ In single-judge mode, `scores.json` looks like this:
 {
   "run_id": "real-estate/extract-psa-key-terms/scenario-01/claude-sonnet-4-6-high/20260428-142301",
   "task": "real-estate/extract-psa-key-terms/scenario-01",
-  "score": 0.0,
+  "score": 0.6666666666666666,
   "max_score": 1.0,
   "all_pass": false,
   "n_criteria": 12,
   "n_passed": 8,
-  "summary": "8/12 criteria passed.  Missed 4 — task FAIL.",
+  "summary": "8/12 criteria passed (66.7%).  Missed 4.",
   "criteria_results": [
     {
       "id": "C-001",

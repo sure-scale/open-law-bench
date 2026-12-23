@@ -61,6 +61,12 @@ _LLM_MATCH_MODEL = "claude-sonnet-4-6"
 # Where the per-criterion part of prompts/rubric_criterion.txt begins. The text before it
 # (task title + agent output) is identical for every criterion over the same deliverables.
 _CRITERION_CACHE_MARKER = "## Criterion"
+# Where the per-criterion part of prompts/decisions_register_check.txt begins. The text before
+# it (task title + Decisions Register) is identical across all failed criteria in the run.
+_DECISIONS_REGISTER_CACHE_MARKER = "## Failed Criterion"
+_DECISIONS_REGISTER_STEMS = {"decisions_register", "decisions-register"}
+_DECISIONS_REGISTER_SUFFIXES = {".md", ".txt"}
+_DECISIONS_REGISTER_MAX_CHARS = 64_000
 
 
 @dataclass(frozen=True)
@@ -427,9 +433,22 @@ class CriterionResult:
     title: str
     verdict: str  # "pass", "fail", or "error" (the judge call failed, or a deliverable was unreadable)
     reasoning: str = ""
+    # Populated on failed criteria only when an output Decisions Register is present:
+    # "unconsidered", "considered_unjustified", "considered_justified", or "error".
+    decision_status: str | None = None
+    decision_reasoning: str | None = None
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        d = {
+            "id": self.id,
+            "title": self.title,
+            "verdict": self.verdict,
+            "reasoning": self.reasoning,
+        }
+        if self.decision_status is not None:
+            d["decision_status"] = self.decision_status
+            d["decision_reasoning"] = self.decision_reasoning or ""
+        return d
 
 @dataclass
 class RubricResult:
@@ -442,9 +461,14 @@ class RubricResult:
     # {"memo.docx": {"file": "legal-memo.docx", "method": "fuzzy"}}. Methods are
     # exact, only_file_with_extension, fuzzy, llm, and missing (file is None).
     deliverable_matches: dict[str, dict[str, str | None]] = field(default_factory=dict)
+    # Populated when output/decisions_register.md is present and non-empty. Never alters `score`.
+    decisions_register: dict | None = None
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        if self.decisions_register is None:
+            d.pop("decisions_register", None)
+        return d
 
 
 # ── File matching ────────────────────────────────────────────────
@@ -452,6 +476,50 @@ class RubricResult:
 def _is_thread_export(filename: str) -> bool:
     """Check if a file is the thread export (output.docx, output.md, etc.)."""
     return Path(filename).stem.lower() == "output"
+
+
+def _is_decisions_register(filename: str) -> bool:
+    """Check if a file is the auxiliary Decisions Register (decisions_register.md)."""
+    path = Path(filename)
+    return (
+        path.suffix.lower() in _DECISIONS_REGISTER_SUFFIXES
+        and path.stem.lower() in _DECISIONS_REGISTER_STEMS
+    )
+
+
+def _find_decisions_register(output_dir: Path, output_root: Path) -> tuple[str, str] | None:
+    """Locate and read a non-empty Decisions Register inside `output_dir`, if present.
+
+    Returns `(relative_posix_path, text)` or `None` when absent or empty.
+    """
+    if not output_dir.exists():
+        return None
+    candidates: list[Path] = [
+        f
+        for f in sorted(output_dir.rglob("*"))
+        if _is_under(f, output_root) and f.is_file() and _is_decisions_register(f.name)
+    ]
+    if not candidates:
+        return None
+    # Prefer top-level exact `decisions_register.md` when multiple matches exist.
+    candidates.sort(
+        key=lambda p: (
+            0 if p.relative_to(output_dir).as_posix() == "decisions_register.md" else 1,
+            len(p.relative_to(output_dir).parts),
+            p.relative_to(output_dir).as_posix(),
+        )
+    )
+    chosen = candidates[0]
+    rel = chosen.relative_to(output_dir).as_posix()
+    raw = chosen.read_text(encoding="utf-8", errors="replace").strip()
+    if not raw:
+        return None
+    if len(raw) > _DECISIONS_REGISTER_MAX_CHARS:
+        raw = (
+            raw[:_DECISIONS_REGISTER_MAX_CHARS].rstrip()
+            + f"\n\n[... truncated after {_DECISIONS_REGISTER_MAX_CHARS:,} characters ...]"
+        )
+    return rel, raw
 
 
 def _fuzzy_match_filename(expected: str, candidates: list[str]) -> tuple[str | None, int]:
@@ -533,10 +601,15 @@ def _match_deliverables_with_methods(
 
         expected_ext = Path(expected).suffix.lower()
 
-        # Candidates with matching extension (exclude thread export)
+        # Candidates with matching extension (exclude thread export and auxiliary Decisions Register)
         candidates = [
             f for f in actual_files
-            if f not in used and not _is_thread_export(f) and Path(f).suffix.lower() == expected_ext
+            if (
+                f not in used
+                and not _is_thread_export(f)
+                and not _is_decisions_register(f)
+                and Path(f).suffix.lower() == expected_ext
+            )
         ]
 
         if len(candidates) == 1:
@@ -557,7 +630,11 @@ def _match_deliverables_with_methods(
 
     # LLM-based matching for any unresolved deliverables
     unresolved = {name: deliverables_map[name] for name, match in matches.items() if match["file"] is None}
-    remaining_files = [f for f in actual_files if f not in used and not _is_thread_export(f)]
+    remaining_files = [
+        f
+        for f in actual_files
+        if f not in used and not _is_thread_export(f) and not _is_decisions_register(f)
+    ]
 
     if unresolved and remaining_files and output_dir:
         llm_matches = _llm_match_deliverables(unresolved, remaining_files, output_dir, judge=judge)
@@ -701,8 +778,8 @@ def _load_all_output(output_dir: Path, *, track_changes: DocxTrackChanges) -> st
             # Skip build artifact directories
             if any(part in _SKIP_DIRS for part in f.relative_to(output_dir).parts):
                 continue
-            # Skip lockfiles and sourcemaps
-            if f.suffix in _SKIP_EXTENSIONS or f.name in _SKIP_FILES:
+            # Skip lockfiles, sourcemaps, and the auxiliary Decisions Register
+            if f.suffix in _SKIP_EXTENSIONS or f.name in _SKIP_FILES or _is_decisions_register(f.name):
                 continue
             content = read_deliverable_as_text(f, track_changes=track_changes)
             sections.append(f"## {f.relative_to(output_dir)}\n{content}")
@@ -717,6 +794,7 @@ def score_rubric(
     parallel: int,
     *,
     track_changes: DocxTrackChanges = DocxTrackChanges.ALL,
+    check_decisions_register: bool = True,
 ) -> RubricResult:
     """Score agent output against rubric criteria with deliverable-aware file loading.
 
@@ -823,6 +901,9 @@ def score_rubric(
         except DeliverableReadError as e:
             full_output_error = e
 
+    graded_by_judge_lock = threading.Lock()
+    graded_by_judge_ids: set[str] = set()
+
     def _score_one(criterion: dict) -> CriterionResult:
         criterion_deliverables = criterion.get("deliverables", [])
         if criterion_deliverables and resolved_map:
@@ -903,10 +984,14 @@ def score_rubric(
                 reasoning=f"grading error: judge returned no pass/fail verdict: {verdict!r}",
             )
 
+        clean_verdict = verdict.strip().lower()
+        if clean_verdict == "fail":
+            with graded_by_judge_lock:
+                graded_by_judge_ids.add(criterion["id"])
         return CriterionResult(
             id=criterion["id"],
             title=criterion["title"],
-            verdict=verdict.strip().lower(),
+            verdict=clean_verdict,
             reasoning=result.get("reasoning", ""),
         )
 
@@ -930,11 +1015,87 @@ def score_rubric(
                 results_by_index[index] = result
     criteria_results = [results_by_index[i] for i in range(len(criteria))]
 
-    # All-pass grading: task scores 1.0 only if every criterion passed.
+    # Step 2 (audit-only, never alters `score`): when output/decisions_register.md exists,
+    # check failed criteria against the register to distinguish blind misses from logged legal calls.
+    decisions_register_summary: dict | None = None
+    register_found = _find_decisions_register(output_dir, output_root) if check_decisions_register else None
+    if register_found is not None:
+        from lab_core.evaluation.judge import (
+            DECISION_REGISTER_STATUSES,
+            Judge,
+            _DECISION_REGISTER_SCHEMA,
+        )
+
+        reg_relpath, reg_text = register_found
+        audit_indices: list[int] = []
+        for idx, cres in enumerate(criteria_results):
+            if cres.verdict != "fail":
+                continue
+            if cres.id not in graded_by_judge_ids:
+                cres.decision_status = "unconsidered"
+                cres.decision_reasoning = f"required deliverable missing ({cres.reasoning})"
+            else:
+                audit_indices.append(idx)
+
+        def _audit_one(idx: int) -> tuple[str, str]:
+            criterion = criteria[idx]
+            cres = criteria_results[idx]
+            audit_kwargs: dict = {}
+            if getattr(judge, "supports_cache_marker", False) is True:
+                audit_kwargs["cache_marker"] = _DECISIONS_REGISTER_CACHE_MARKER
+            if getattr(judge, "supports_custom_schema", False) is True:
+                audit_kwargs["schema"] = _DECISION_REGISTER_SCHEMA
+                audit_kwargs["schema_name"] = "decision_register_audit"
+                audit_kwargs["parser"] = Judge._parse_decision_status
+            try:
+                audit_res = judge.evaluate_from_file(
+                    prompt_name="decisions_register_check",
+                    variables={
+                        "task_description": task_desc,
+                        "decisions_register": reg_text,
+                        "criterion_title": criterion["title"],
+                        "match_criteria": criterion["match_criteria"],
+                        "failure_reasoning": cres.reasoning,
+                    },
+                    **audit_kwargs,
+                )
+            except Exception as e:
+                return ("error", f"decisions register audit error: {type(e).__name__}: {e}")
+
+            raw_status = audit_res.get("decision_status") if isinstance(audit_res, dict) else None
+            if not isinstance(raw_status, str) or raw_status.strip().lower() not in DECISION_REGISTER_STATUSES:
+                return ("error", f"decisions register audit error: invalid decision_status: {raw_status!r}")
+            return (raw_status.strip().lower(), audit_res.get("reasoning", ""))
+
+        if audit_indices:
+            with ThreadPoolExecutor(max_workers=max(parallel, 1)) as pool:
+                for batch in (audit_indices[:1], audit_indices[1:]):
+                    for idx, (d_status, d_reason) in zip(batch, pool.map(_audit_one, batch)):
+                        criteria_results[idx].decision_status = d_status
+                        criteria_results[idx].decision_reasoning = d_reason
+
+        failed_results = [c for c in criteria_results if c.verdict == "fail"]
+        n_justified = sum(1 for c in failed_results if c.decision_status == "considered_justified")
+        n_considered_unjustified = sum(
+            1 for c in failed_results if c.decision_status == "considered_unjustified"
+        )
+        n_unconsidered = sum(1 for c in failed_results if c.decision_status == "unconsidered")
+        n_dr_errors = sum(1 for c in failed_results if c.decision_status == "error")
+        decisions_register_summary = {
+            "file": reg_relpath,
+            "n_failed": len(failed_results),
+            "n_considered": n_justified + n_considered_unjustified,
+            "n_justified": n_justified,
+            "n_considered_unjustified": n_considered_unjustified,
+            "n_unconsidered": n_unconsidered,
+            "n_errors": n_dr_errors,
+        }
+
+    # Continuous rubric grading: task score is the fraction of criteria passed (0.0-1.0).
     n_total = len(criteria_results)
     n_passed = sum(1 for c in criteria_results if c.verdict == "pass")
     n_grading_errors = sum(1 for c in criteria_results if c.verdict == "error")
-    score = 1.0 if n_total > 0 and n_passed == n_total else 0.0
+    score = n_passed / n_total if n_total > 0 else 0.0
 
     return RubricResult(
         score=score,
@@ -943,4 +1104,5 @@ def score_rubric(
         n_grading_errors=n_grading_errors,
         pandoc_version=pandoc,
         deliverable_matches=deliverable_matches,
+        decisions_register=decisions_register_summary,
     )

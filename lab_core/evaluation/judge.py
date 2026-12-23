@@ -21,6 +21,12 @@ from lab_core.harness.adapters.providers import bare_model_provider
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 
+DECISION_REGISTER_STATUSES = (
+    "unconsidered",
+    "considered_unjustified",
+    "considered_justified",
+)
+
 _VERDICT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -30,6 +36,19 @@ _VERDICT_SCHEMA = {
         "verdict": {"type": "string", "enum": ["pass", "fail"]},
     },
     "required": ["reasoning", "verdict"],
+    "additionalProperties": False,
+}
+
+_DECISION_REGISTER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "reasoning": {"type": "string"},
+        "decision_status": {
+            "type": "string",
+            "enum": list(DECISION_REGISTER_STATUSES),
+        },
+    },
+    "required": ["reasoning", "decision_status"],
     "additionalProperties": False,
 }
 
@@ -79,8 +98,9 @@ class JudgeUsage:
 
 
 class Judge:
-    # score_rubric passes `cache_marker` only to judges that declare this.
+    # score_rubric passes `cache_marker` / custom schema kwargs only to judges that declare them.
     supports_cache_marker = True
+    supports_custom_schema = True
     """LLM-as-judge that evaluates agent outputs against rubric criteria."""
 
     def __init__(self, model: str | ModelAdapter = "claude-sonnet-4-6"):
@@ -98,7 +118,11 @@ class Judge:
 
     def evaluate(
         self, prompt_template: str, variables: dict, temperature: float | None = None, _retries: int = 2,
-        *, cache_marker: str | None = None,
+        *,
+        cache_marker: str | None = None,
+        schema: dict | None = _VERDICT_SCHEMA,
+        schema_name: str = "verdict",
+        parser: Callable[[str], dict] | None = None,
     ) -> dict:
         """Send a formatted prompt to the judge and parse the JSON response.
 
@@ -110,10 +134,14 @@ class Judge:
             cache_marker: Literal text in `prompt_template` where the per-call part begins.
                 Everything before it is offered to adapters that support explicit prompt
                 caching as a cacheable prefix. The prompt text sent is unchanged.
+            schema: JSON schema passed to structured-output adapters (defaults to `_VERDICT_SCHEMA`).
+            schema_name: Name for the structured-output schema.
+            parser: Response validator/parser (defaults to `Judge._parse_verdict`).
 
         Returns:
             Parsed JSON dict from the judge's response.
         """
+        parse_fn = parser or self._parse_verdict
         prompt = prompt_template.format(**variables)
         cache_prefix = None
         if cache_marker and cache_marker in prompt_template:
@@ -132,10 +160,10 @@ class Judge:
         last_err: Exception | None = None
         for attempt in range(_retries):
             # Use the schema on every attempt except the last.
-            use_schema = adapter.accepts_json_schema and attempt < _retries - 1
+            use_schema = schema is not None and adapter.accepts_json_schema and attempt < _retries - 1
             try:
                 response = adapter.complete_json(
-                    prompt, _VERDICT_SCHEMA if use_schema else None, "verdict", **cache_kwargs,
+                    prompt, schema if use_schema else None, schema_name, **cache_kwargs,
                 )
             except adapter.JSON_RETRY_ERRORS as e:
                 last_err = e
@@ -150,7 +178,7 @@ class Judge:
                     f"Ensure criteria have deliverables lists to scope output."
                 )
             try:
-                return self._parse_verdict(response.text)
+                return parse_fn(response.text)
             except ValueError as e:
                 last_err = e
         raise ValueError(
@@ -166,20 +194,39 @@ class Judge:
             if response.cached_input_tokens is not None:
                 self.usage.cached_input_tokens = (self.usage.cached_input_tokens or 0) + response.cached_input_tokens
 
-    def evaluate_from_file(self, prompt_name: str, variables: dict, *, cache_marker: str | None = None) -> dict:
+    def evaluate_from_file(
+        self,
+        prompt_name: str,
+        variables: dict,
+        *,
+        cache_marker: str | None = None,
+        schema: dict | None = _VERDICT_SCHEMA,
+        schema_name: str = "verdict",
+        parser: Callable[[str], dict] | None = None,
+    ) -> dict:
         """Load a prompt template from prompts/ dir and evaluate.
 
         Args:
-            prompt_name: Filename (without .md) in the prompts directory.
+            prompt_name: Filename (without .txt) in the prompts directory.
             variables: Dict of values to format into the template.
             cache_marker: See `evaluate`.
+            schema: See `evaluate`.
+            schema_name: See `evaluate`.
+            parser: See `evaluate`.
 
         Returns:
             Parsed JSON dict from the judge's response.
         """
         path = PROMPTS_DIR / f"{prompt_name}.txt"
         template = path.read_text(encoding="utf-8")
-        return self.evaluate(prompt_template=template, variables=variables, cache_marker=cache_marker)
+        return self.evaluate(
+            prompt_template=template,
+            variables=variables,
+            cache_marker=cache_marker,
+            schema=schema,
+            schema_name=schema_name,
+            parser=parser,
+        )
 
     @staticmethod
     def _parse_verdict(text: str) -> dict:
@@ -195,6 +242,17 @@ class Judge:
         if not isinstance(verdict, str) or verdict.strip().lower() not in ("pass", "fail"):
             raise ValueError(f"Judge response has no pass/fail verdict: {verdict!r}")
         return {**result, "verdict": verdict.strip().lower()}
+
+    @staticmethod
+    def _parse_decision_status(text: str) -> dict:
+        """Parse a Decisions Register audit response, requiring a valid `decision_status`."""
+        result = Judge._parse_json(text)
+        if not isinstance(result, dict):
+            raise ValueError(f"Judge response is not a JSON object: {text[:200]}")
+        status = result.get("decision_status")
+        if not isinstance(status, str) or status.strip().lower() not in DECISION_REGISTER_STATUSES:
+            raise ValueError(f"Judge response has invalid decision_status: {status!r}")
+        return {**result, "decision_status": status.strip().lower()}
 
     @staticmethod
     def _parse_json(text: str) -> dict:

@@ -121,14 +121,14 @@ class TestRubricScoring:
         assert result.score == 0.0
         assert all(c["verdict"] == "fail" for c in result.criteria_results)
 
-    def test_mixed_rubric_fails_under_all_pass(self, tmp_path):
-        """Any failure -> task score = 0.0 (all-pass grading)."""
+    def test_mixed_rubric_scores_criterion_fraction(self, tmp_path):
+        """Continuous rubric grading: 2 of 3 passed -> task score = 2/3."""
         criteria = _make_criteria(3)
         run_dir = _setup_run_dir(tmp_path)
         verdicts = ["pass", "pass", "fail"]
         judge = _mock_judge_sequence(verdicts)
         result = score_rubric(criteria, run_dir, judge, "Test task", parallel=1)
-        assert result.score == 0.0
+        assert result.score == pytest.approx(2 / 3)
         assert len(result.criteria_results) == 3
         n_passed = sum(1 for c in result.criteria_results if c["verdict"] == "pass")
         assert n_passed == 2
@@ -157,7 +157,7 @@ class TestRubricScoring:
         assert [c["verdict"] for c in result.criteria_results] == ["pass", "error", "pass"]
         assert "RuntimeError: judge unavailable" in result.criteria_results[1]["reasoning"]
         assert result.n_grading_errors == 1
-        assert result.score == 0.0
+        assert result.score == pytest.approx(2 / 3)
 
     @pytest.mark.parametrize(
         "response",
@@ -179,7 +179,7 @@ class TestRubricScoring:
         assert [c["verdict"] for c in result.criteria_results] == ["pass", "error"]
         assert "no pass/fail verdict" in result.criteria_results[1]["reasoning"]
         assert result.n_grading_errors == 1
-        assert result.score == 0.0
+        assert result.score == pytest.approx(0.5)
 
     def test_judge_verdict_is_case_insensitive(self, tmp_path):
         result = score_rubric(_make_criteria(1), _setup_run_dir(tmp_path), _mock_judge_all("PASS"), "Test task", parallel=1)
@@ -1430,6 +1430,7 @@ class TestDocxHeadersFooters:
         assert text.endswith("- Header: PRIVILEGED AND CONFIDENTIAL\n- Footer: Page 1")
 
 
+@pytest.mark.skipif(shutil.which("pandoc") is None, reason="docx conversion needs pandoc")
 def test_docx_leading_metadata_styles_preserved_by_scorer_and_sandbox_parser(tmp_path):
     """Issue #258: Title, Subtitle, Author, Date, and Abstract (including stacked repeats) survive pandoc."""
     from lab_core.sandbox.parsers.parse_doc import parse_docx
@@ -1612,3 +1613,106 @@ def test_score_rubric_warms_each_deliverable_group_before_the_rest_and_converts_
     assert set(order[:2]) == {"T1", "T2"}  # first criterion of each deliverable group
     assert sorted(reads) == ["memo.md", "summary.md"]
     assert result.score == 1.0
+
+
+def test_decisions_register_isolated_from_deliverables_and_audits_failures_only(tmp_path):
+    """decisions_register.md never hijacks deliverable matching, never alters primary score,
+    and runs two-step audit calls only on failed criteria over real deliverables."""
+    from lab_core.evaluation.scoring import _match_deliverables_with_methods
+
+    run_dir = tmp_path / "run"
+    out_dir = run_dir / "output"
+    out_dir.mkdir(parents=True)
+    (out_dir / "memo.md").write_text("Primary legal memo.", encoding="utf-8")
+    (out_dir / "decisions_register.md").write_text(
+        "# Decisions Register\n"
+        "- **Section 14.2 Limitation of Liability:** Reviewed MSA § 14.2 and Schedule C. "
+        "Chose carve-out framing over total cap exclusion due to Delaware precedent.",
+        encoding="utf-8",
+    )
+
+    # 1. Deliverable matching must NOT match decisions_register.md to a missing .md deliverable.
+    matches = _match_deliverables_with_methods(
+        {"memo.md": "memo.md", "missing_register.md": "missing_register.md"},
+        ["memo.md", "decisions_register.md"],
+        output_dir=out_dir,
+    )
+    assert matches["memo.md"] == {"file": "memo.md", "method": "exact"}
+    assert matches["missing_register.md"] == {"file": None, "method": "missing"}
+
+    # 2. Scoring: 4 criteria (1 pass, 2 fail on memo.md, 1 fail due to missing annex.md).
+    criteria = [
+        {"id": "C-001", "title": "C1", "match_criteria": "PASS if ok. FAIL if not.", "deliverables": ["memo.md"]},
+        {"id": "C-002", "title": "C2", "match_criteria": "PASS if cap. FAIL if not.", "deliverables": ["memo.md"]},
+        {"id": "C-003", "title": "C3", "match_criteria": "PASS if fee. FAIL if not.", "deliverables": ["memo.md"]},
+        {"id": "C-004", "title": "C4", "match_criteria": "PASS if annex. FAIL if not.", "deliverables": ["annex.md"]},
+    ]
+    calls: list[tuple[str, str, str | None]] = []
+
+    class _AuditJudge:
+        supports_cache_marker = True
+        supports_custom_schema = True
+
+        def evaluate_from_file(
+            self, prompt_name, variables, *, cache_marker=None, schema=None, schema_name="verdict", parser=None
+        ):
+            calls.append((prompt_name, variables["criterion_title"], cache_marker))
+            if prompt_name == "rubric_criterion":
+                assert "Decisions Register" not in variables["agent_output"]
+                if variables["criterion_title"] == "C1":
+                    return {"verdict": "pass", "reasoning": "satisfied"}
+                return {"verdict": "fail", "reasoning": f"missed {variables['criterion_title']}"}
+            assert prompt_name == "decisions_register_check"
+            assert cache_marker == "## Failed Criterion"
+            assert schema_name == "decision_register_audit"
+            assert "Section 14.2" in variables["decisions_register"]
+            if variables["criterion_title"] == "C2":
+                return {"decision_status": "considered_justified", "reasoning": "Logged § 14.2 trade-off."}
+            return {"decision_status": "considered_unjustified", "reasoning": "Fee math contradicted."}
+
+    result = score_rubric(criteria, run_dir, _AuditJudge(), "Test task", parallel=2)
+
+    # Primary score stays strictly unadjusted: 1/4 = 0.25.
+    assert result.score == pytest.approx(0.25)
+    assert result.decisions_register == {
+        "file": "decisions_register.md",
+        "n_failed": 3,
+        "n_considered": 2,
+        "n_justified": 1,
+        "n_considered_unjustified": 1,
+        "n_unconsidered": 1,
+        "n_errors": 0,
+    }
+    by_id = {c["id"]: c for c in result.criteria_results}
+    assert "decision_status" not in by_id["C-001"]  # passing criteria untouched
+    assert by_id["C-002"]["decision_status"] == "considered_justified"
+    assert by_id["C-003"]["decision_status"] == "considered_unjustified"
+    assert by_id["C-004"]["decision_status"] == "unconsidered"
+    assert "required deliverable missing" in by_id["C-004"]["decision_reasoning"]
+    # Step 2 only called for C2 and C3 (never C1 pass or C4 missing deliverable).
+    dr_calls = [title for pname, title, _ in calls if pname == "decisions_register_check"]
+    assert sorted(dr_calls) == ["C2", "C3"]
+
+
+def test_decisions_register_symlink_outside_output_is_ignored(tmp_path):
+    """A symlinked decisions_register.md pointing outside output/ is never read."""
+    secret = tmp_path / "secret.md"
+    secret.write_text("CONFIDENTIAL OUTSIDE OUTPUT", encoding="utf-8")
+    run_dir = tmp_path / "run"
+    out_dir = run_dir / "output"
+    out_dir.mkdir(parents=True)
+    (out_dir / "memo.md").write_text("Memo.", encoding="utf-8")
+    (out_dir / "decisions_register.md").symlink_to(secret)
+
+    criteria = [{"id": "C-001", "title": "C1", "match_criteria": "PASS if x. FAIL if not."}]
+    prompts_seen: list[str] = []
+
+    class _Judge:
+        def evaluate_from_file(self, prompt_name, variables):
+            prompts_seen.append(prompt_name)
+            assert "CONFIDENTIAL OUTSIDE OUTPUT" not in json.dumps(variables)
+            return {"verdict": "fail", "reasoning": "missed"}
+
+    result = score_rubric(criteria, run_dir, _Judge(), "Task", parallel=1)
+    assert result.decisions_register is None
+    assert prompts_seen == ["rubric_criterion"]

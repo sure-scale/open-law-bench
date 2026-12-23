@@ -770,10 +770,11 @@ def test_near_pass_and_deliverable_match_rates_single_and_dual(tmp_path, monkeyp
     assert dual["deliverable_fallback_rate"] == pytest.approx(0.5)
 
     # Leaderboard table renders macro/micro labels, near-pass columns, and deliverable exact/fuzzy share.
-    fig = charts.leaderboard_table(list(agg.values()), title="Leaderboard (macro all-pass rate)")
+    fig = charts.leaderboard_table(list(agg.values()), title="Leaderboard (macro criterion score)")
     try:
         table = fig.axes[0].tables[0]
         headers = [table[0, col].get_text().get_text() for col in range(len(table.get_celld()) // (len(agg) + 1))]
+        assert "Score (macro)" in headers
         assert "All-pass (macro)" in headers
         assert "≤1 Miss" in headers
         assert "≤2 Miss" in headers
@@ -833,8 +834,10 @@ def test_macro_micro_axis_labels_on_global_charts(monkeypatch):
     )
 
     compare.compare_all(save_images=False)
+    headline_calls = [c for c in pareto_calls if c.get("y_field") == "score"]
     micro_calls = [c for c in pareto_calls if c.get("y_field") == "criterion_pass_rate"]
     macro_calls = [c for c in pareto_calls if c.get("y_field") == "all_pass_rate"]
+    assert headline_calls and all("macro" in c["y_label"] for c in headline_calls)
     assert micro_calls and all("micro" in c["y_label"] for c in micro_calls)
     assert macro_calls and all("macro" in c["y_label"] for c in macro_calls)
 
@@ -852,3 +855,43 @@ def test_macro_micro_axis_labels_on_global_charts(monkeypatch):
         assert "macro" in ylabel and "micro" in ylabel
     finally:
         charts.plt.close(bar_fig)
+
+
+def test_leaderboard_ranks_by_continuous_macro_criterion_score_over_binary_all_pass(tmp_path, monkeypatch):
+    """Consistent 59/60 + 58/60 (97.5% macro) outranks brittle 60/60 + 12/60 (60.0% macro, 50% all-pass)."""
+    from lab_core.evaluation import compare
+
+    monkeypatch.setattr(compare.paths, "results_dir", lambda: tmp_path)
+    specs = [
+        ("claude-opus-4-7", "area/t1", 59, 60),
+        ("claude-opus-4-7", "area/t2", 58, 60),
+        ("gpt-5.5", "area/t1", 60, 60),
+        ("gpt-5.5", "area/t2", 12, 60),
+    ]
+    for model, task, passed, total in specs:
+        run_dir = tmp_path / task / model / "20260101-120000"
+        run_dir.mkdir(parents=True)
+        (run_dir / "config.json").write_text(json.dumps({"model": model}))
+        verdicts = ["pass"] * passed + ["fail"] * (total - passed)
+        (run_dir / "scores.json").write_text(
+            json.dumps({
+                "task": task,
+                "run_id": str(run_dir.relative_to(tmp_path)),
+                "criteria_results": [
+                    {"id": f"C-{i:03d}", "title": f"C{i}", "verdict": v, "reasoning": v}
+                    for i, v in enumerate(verdicts, 1)
+                ],
+                "cost": {"input_tokens": 1000, "output_tokens": 200},
+            })
+        )
+
+    runs = compare.collect_runs()
+    ranked = compare._aggregate_across_tasks(runs, ["area/t1", "area/t2"])
+
+    assert [r["pretty_label"] for r in ranked] == ["Opus 4.7", "GPT-5.5"]
+    assert ranked[0]["score"] == pytest.approx(0.975)
+    assert ranked[0]["all_pass_rate"] == pytest.approx(0.0)
+    assert ranked[0]["near_pass_1_rate"] == pytest.approx(0.5)
+    assert ranked[0]["near_pass_2_rate"] == pytest.approx(1.0)
+    assert ranked[1]["score"] == pytest.approx(0.6)
+    assert ranked[1]["all_pass_rate"] == pytest.approx(0.5)

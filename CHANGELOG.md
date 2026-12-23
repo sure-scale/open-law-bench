@@ -54,6 +54,26 @@ maps any entry to the merge commit that introduced it.
 
 # Changes
 
+## 2026-12-23 · OpenLawBench v1.6.0 · [harness/grading/reporting]
+Replaced binary task All-Pass as the primary headline score with continuous
+criterion-fraction scoring (`score = n_passed / n_criteria` in `scoring.py` and
+`scores.json`), and updated `compare.py` / `charts.py` leaderboards, heatmaps,
+and primary Pareto plots to rank by **Macro Criterion Score** (`Score (macro)`,
+equal weight per task) while retaining **`All-pass (macro)`**, **`≤1 Miss`**,
+**`≤2 Miss`**, and **`Passed (micro)`** side-by-side. Added an auxiliary
+**Decisions Register** convention (`output/decisions_register.md` in
+`system_prompt.md`, isolated from deliverable matching and Step-1 grading) with
+a cached failure-only judge audit (`decisions_register_check.txt`) that tags
+failed criteria as `considered_justified`, `considered_unjustified`, or
+`unconsidered` in `scores.json`, `scores_dual.json`, and `report.html` without
+adjusting or complicating the primary benchmark/leaderboard score. Published
+repository as **OpenLawBench** (`sure-scale/open-law-bench`, `lab-core` `v1.6.0`).
+Impact: harness (`system_prompt.md`), grading, and reporting across all
+providers and tasks (`scores.json` `score` is now continuous `0.0–1.0` rather
+than binary `{0.0, 1.0}`, leaderboards rank by unadjusted macro criterion score,
+and runs with `output/decisions_register.md` receive failure-only audit tags).
+Step-1 criterion verdicts and `all_pass` / `all_pass_rate` fields are unchanged.
+
 ## 2026-12-23 · Post-v0.2.0 · [reporting]
 Added Near-Pass Rates (`≤1` and `≤2` missed criteria), explicit macro vs. micro
 labels on leaderboard tables and Pareto/bar chart axes, and per-model

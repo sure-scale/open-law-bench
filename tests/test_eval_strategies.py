@@ -133,14 +133,14 @@ class TestRubricEvaluation:
         )
         assert scores["score"] == 0.0
 
-    def test_rubric_partial_pass_fails_task(self, rubric_setup):
-        """All-pass grading: 2 of 4 pass -> task score = 0.0, all_pass = False."""
+    def test_rubric_partial_pass_scores_fraction(self, rubric_setup):
+        """Continuous rubric grading: 2 of 4 pass -> task score = 0.5, all_pass = False."""
         import lab_core.evaluation.run_eval as re
         judge = self._make_judge(["pass", "pass", "fail", "fail"])
         scores = re.evaluate_run(
             "test-rubric-run", "test-practice/test-rubric-task", judge
         )
-        assert scores["score"] == 0.0
+        assert scores["score"] == pytest.approx(0.5)
         assert scores["all_pass"] is False
         assert scores["n_passed"] == 2
         assert scores["n_criteria"] == 4
