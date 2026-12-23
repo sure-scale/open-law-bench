@@ -54,13 +54,32 @@ maps any entry to the merge commit that introduced it.
 
 # Changes
 
+## 2026-12-23 · Follow-up · [harness]
+Added MIME-aware `.eml` reading in `ToolExecutor._read_and_parse()` (decoding
+headers, body text, and nested `message/rfc822` forwards while replacing raw
+base64 binary attachments with an `[Attachments]` manifest for multipart mail),
+bind-mounted the checkout's executable `lab_core/sandbox/parsers/parse_doc.py`
+read-only onto `/usr/local/bin/parse-doc:ro` in `Sandbox._start_container()`,
+and added `LAB_SANDBOX_REMOTE_IMAGE` support in `sandbox.py` and
+`scripts/setup.sh` (set to `local` or `none` to skip pulling and build locally).
+Impact: harness, all providers. All 5,783 single-part LAB 1.0 `.eml` files
+remain byte-identical; the 33 multipart LAB 2.0 `.eml` files no longer dump
+multi-MB raw base64 payloads into agent context. Pre-pulled upstream sandbox
+images now execute the fork's patched `parse_doc.py` (Issue #258).
+
+## 2026-12-23 · Follow-up · [reporting]
+Added `compare_verified()` / `compare --verified` and routed `sweep --verified`
+to `["--verified"]`, generating one unified dashboard at
+`results/comparisons/_verified/comparison.html` across `tasks/verified-v1.json`.
+Impact: reporting/sweep orchestration only; scoring is unchanged.
+
 ## 2026-12-23 · v0.2.0-verified · [dataset]
 Added 2 public MIT-licensed LAB 2.0 sample tasks (`lab2-samples/litigation-sample`,
 67 docs / 68 criteria; `lab2-samples/transactional-sample`, 54 docs / 44 criteria)
 converted from `harveyai/legalagentbenchmark-2.0`, added `tasks/verified-v1.json`
 (22 audited/verified tasks across 17 practice areas) with `--verified` support in
-`list_tasks` and `sweep`, and applied primary-source-verified fixes across:
-- **PR #203**: Escaped bare ampersands in 7 Office source files + added `tests/test_source_office_xml.py`.
+`list_tasks`, `sweep`, and `compare`, and applied primary-source-verified fixes across:
+- **PR #203 (+ corpus scan follow-up)**: Escaped bare ampersands in 9 Office source files (7 from PR #203 plus `assumed-and-excluded-liabilities-schedule.docx` and `employee-census.docx` in `corporate-ma/draft-asset-purchase-agreement/scenario-01`) + added `tests/test_source_office_xml.py`, achieving 0 malformed XML/ZIP files across all 54,305 Office files in `tasks/`.
 - **PR #98 / Issue #79**: Removed 7 disjoint Athena/MedBridge/Cumulon files from `data-privacy-cybersecurity/draft-supervisory-authority-breach-notification`.
 - **PR #231 / Issue #165**: Deleted ungrounded `C-048` ("Canopy" in redline) in `contracts/commercial-vendor-customer/non-disclosure-agreement-counterparty-paper-review`.
 - **PR #206 / Issue #152**: Grounded `C-032`/`C-033`/`C-037`/`C-043` in `reserve-schedule.xlsx` (removed ungrounded `$31M` escrow and `$620M` EV) and deleted `C-048` in `corporate-ma/assess-litigation-and-regulatory-risk-from-targets-pending-matters`.
@@ -72,7 +91,7 @@ converted from `harveyai/legalagentbenchmark-2.0`, added `tasks/verified-v1.json
 - **PR #202**: Verified 17 EAR/ECCN hunks in `international-trade-sanctions/draft-export-license-application` (incl. `6A003.b.4.a` / Note 1, `§ 750.7(g)` 4-year validity, Singapore `A:6`/`B`, Burma `D:1`/`D:3`/`D:5`, and `C-014` Block 17/24 polish).
 - **Issue #256**: Rebuilt totals in `fee-calculation-q2q3-2023.xlsx` with live `SUM`/`SUMIF` formulas & exact cached values (`$41,910,000` AUM inflation, `$85,691.25`/qtr, `$171,382.50` combined) and reconciled `C-020`/`C-022`/`C-026`/`C-031`/`C-032`/`C-033`/`C-034`/`C-047`/`C-051` in `white-collar-defense-investigations/extract-relevant-transactions-from-accounting-records`.
 - **Issue #245**: Corrected withdrawn EU AI Liability Directive proposal (`COM(2022) 496 final`, withdrawn Oct 2025 `OJ C/2025/5423`), Directive (EU) 2024/2853 (revised PLD, Dec 9, 2026), PLD Arts. 4(18)/8(2) & 15, and AI Act Art. 73 across 3 Office docs and `task.json` in `corporate-governance/triage-vendor-ai-contracts-for-compliance-with-eu-ai-liability-directive`.
-- **Issue #209**: Applied 9 verified fixes across 6 drafting tasks (`draft-initial-voluntary-self`, `draft-first-day-motions-package`, `draft-guaranty-agreement`, `draft-action-by-incorporator`, `draft-fee-letter`, `draft-response-to-sec-wells-notice`).
+- **Issue #209**: Applied 9 verified fixes across 6 drafting tasks (`draft-initial-voluntary-self`, `draft-first-day-motions-package`, `draft-guaranty-agreement`, `draft-action-by-incorporator`, `draft-fee-letter`, `draft-response-to-sec-wells-notice`), and aligned the 3 `15 CFR § 744.6` source paragraphs plus `C-035`/`C-076` in `draft-initial-voluntary-self` so `§ 744.6` is not mischaracterized as a general PRC end-use statement requirement and noting it is optional in `C-076`.
 - **Issue #191**: Removed fabricated `ECF No. 18-34` / `25-cv-03841` filing recitals from `tasks/firm-knowledge/dms/matters/1011-00004/Pleadings/proposed-order-preliminary-injunction.docx` and clarified filed motions in `firm-knowledge/tasks/113/task.json`.
 - **Issue #129**: Updated `C-002` in `real-estate/extract-psa-key-terms/scenario-01` to accept Bridgewater or Calverley Capital Partners LLC (or both with discrepancy flagged).
 - **Issue #115**: Fixed `C-034` in `antitrust-competition/extract-market-share-data/scenario-02` to 2023 DOJ/FTC Merger Guidelines thresholds (`HHI > 1,800` and `ΔHHI > 100`; combined share `> 30%` and `ΔHHI > 100`).
@@ -104,7 +123,7 @@ cells instead of `0.00`, sorts rows by observed mean, and appends `(k/N)`
 coverage labels whenever any row is incomplete.
 Impact: reporting/visualization only; scoring is unchanged.
 
-## 2026-06-19 · PR #87 · [harness]
+## 2026-12-23 · PR #87 · [harness]
 The `write` tool normalizes leading `./` and `output/` prefixes, rejects bare
 `output`/`output/` directory paths, requires string content, refuses binary
 office/PDF extensions, rejects serialized markdown chunk lists, and echoes the
@@ -113,7 +132,7 @@ Impact: harness, all providers. Prevents agents from writing raw markdown to
 `.docx`/`.xlsx`/`.pdf` extensions or nesting `output/output/...`. Results are
 otherwise comparable across this line.
 
-## 2026-11-22 · PR #232 · [harness]
+## 2026-12-23 · PR #232 · [harness]
 `agent_loop.py` recognizes Gemini, Mistral, and OpenAI-compatible context
 overflow errors via `_CONTEXT_OVERFLOW_MARKERS` and records them as
 `context_overflow` instead of crashing before writing `metrics.json`.
@@ -121,14 +140,14 @@ Impact: harness, Gemini/Mistral/OpenAI-compatible runs hitting the context
 limit. Those runs now terminate with `stop_reason: "context_overflow"` and
 write `metrics.json` cleanly. Results are otherwise comparable across this line.
 
-## 2026-11-22 · PR #233 · [harness]
+## 2026-12-23 · PR #233 · [harness]
 The `edit` tool rejects an empty `old_string` with an error instead of passing
 `""` to `str.replace()`. Before, `replace_all=True` inserted `new_string` at
 every character boundary and silently corrupted the file.
 Impact: harness, all providers, only calls to `edit` with `old_string=""`.
 Results are otherwise comparable across this line.
 
-## 2026-07-06 · PR #100 · [grading]
+## 2026-12-23 · PR #100 · [grading]
 `Judge` accepts `provider/model` IDs (stripping `anthropic/`, `google/`,
 `openai/`, and `mistral/` case-insensitively and delegating other prefixes to
 `create_adapter`), and `GoogleAdapter.complete_json()` strips
@@ -137,7 +156,7 @@ Impact: grading, Google judges and provider-prefixed `--judges` IDs. Prefixed
 IDs no longer raise `Unknown judge provider`, and Gemini structured-output
 requests avoid endpoint rejection on `additionalProperties: false`. Fixes #104.
 
-## 2026-11-22 · PR #230 · [grading]
+## 2026-12-23 · PR #230 · [grading]
 The judge accepts a response only when its `verdict` is "pass" or "fail"
 (ignoring case and surrounding whitespace), and retries any other response like
 unparseable JSON. Before, a missing or unexpected verdict (`null`, "partial",
@@ -147,7 +166,7 @@ verdict. Those criteria now get a retried verdict, or an `error` verdict counted
 in `n_grading_errors`, instead of a silent fail. Results are otherwise
 comparable across this line.
 
-## 2026-08-06 · PR #137 · [grading]
+## 2026-12-23 · PR #137 · [grading]
 `Judge._parse_json()` uses `json.JSONDecoder().raw_decode()` and requires a
 JSON object (`dict`) instead of counting raw `{`/`}` characters. Before, an
 unbalanced brace inside a quoted `reasoning` string caused valid verdicts to
@@ -156,7 +175,7 @@ Impact: grading, all providers. Valid JSON verdicts whose reasoning text
 contains unmatched braces now parse cleanly instead of triggering retries or
 errors. Fixes #136.
 
-## 2026-07-17 · PR #116 · [grading]
+## 2026-12-23 · PR #116 · [grading]
 Deliverable fallback matching (`_llm_match_deliverables()`) uses the configured
 `judge.adapter.complete_json()` when a `Judge` with an adapter is supplied,
 instead of always calling Anthropic directly. Accepted LLM matches are also
@@ -166,7 +185,7 @@ Impact: grading, non-Anthropic judge runs with unresolved deliverable filenames.
 Previously, LLM matching silently failed without `ANTHROPIC_API_KEY` or could
 reuse an already-assigned file; results on affected runs can shift. No opt-out.
 
-## 2026-11-04 · PR #212 · [grading]
+## 2026-12-23 · PR #212 · [grading]
 `.docx` text lists the header, footer, and watermark text of the parts that the
 document's sections use, in a "Headers and footers" section before the margin
 comments; pandoc's output leaves it out.
@@ -180,14 +199,14 @@ not comparable across this line. Documents without header, footer, or
 watermark text extract byte-identically, so other results are comparable.
 Word's heading and list numbers are still not shown (#210).
 
-## 2026-11-04 · PR #211 · [grading]
+## 2026-12-23 · PR #211 · [grading]
 `scores.json` records which output file was graded for each expected
 deliverable and how it was matched, in a new `deliverable_matches` field;
 substitutions were printed to the console only.
 Impact: none expected. Matching, judge inputs and verdicts are unchanged, so
 results across this line are comparable.
 
-## 2026-06-19 · PR #88 · [grading]
+## 2026-12-23 · PR #88 · [grading]
 `score_rubric()` records output-relative POSIX paths (`f.relative_to(output_dir).as_posix()`)
 instead of bare basenames when discovering deliverables, so files saved inside
 subdirectories under `output/` load cleanly instead of reporting `File not found`.
@@ -195,7 +214,7 @@ Impact: grading, all providers, runs whose deliverables were saved in nested
 directories under `output/`. Those deliverables can now be graded instead of
 failing as missing. No opt-out.
 
-## 2026-11-29 · PR #237 · [grading]
+## 2026-12-23 · PR #237 · [grading]
 `_match_deliverables()` reserves all exact filename matches before running
 single-extension, fuzzy, or LLM fallback matching. Before, a fuzzy or
 single-extension match could consume another deliverable's exact file depending
@@ -218,7 +237,7 @@ Criteria on those files can change in either direction, so their results are not
 comparable across this line. Other `.docx` files read byte-identically, so other
 results are comparable. No opt-out.
 
-## 2026-12-13 · PR #247 · [grading]
+## 2026-12-23 · PR #247 · [grading]
 Host-side rubric scoring ignores symlinks under `output/` whose resolved target
 escapes the run's `output/` directory across deliverable discovery, loading,
 LLM-matcher previews, full-output fallback, and the pandoc `.docx` check.
