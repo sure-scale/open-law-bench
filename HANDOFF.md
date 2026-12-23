@@ -12,8 +12,8 @@
 | --- | --- | --- |
 | `upstream/main` (`v1.5.0`) | `5f5ff55d1cf8d90bed61d290561912efa453da44` | Upstream base (`harveyai/harvey-labs`) |
 | `v0.1.0-harness` | `fadaf2fc7a16538054e0409c1d3c2c393ae10db5` | Phase 1: harness, grader, extraction, security & reporting fixes (**0 changes under `tasks/`**) |
-| `v0.2.0-verified` | `7c070de666ab06367da5adc7e88b692ed8f93abf` | Phase 2: verified task/rubric fixes, 2 MIT-licensed LAB 2.0 samples, `tasks/verified-v1.json`, `--verified` CLI flag |
-| `HEAD` (`main`) | Phase 3 commit (see `git log -1`) | Phase 3: rewritten `README.md`, updated `CONTRIBUTING.md`, PR/issue templates, fork-safe CI, `test_verified_manifest_office_documents_have_valid_xml`, `HANDOFF.md` |
+| `v0.2.0-verified` | `9a6c78332e3de586583af536ebed83410248b51c` | Phase 2 + post-audit follow-up: verified task/rubric fixes, 2 MIT-licensed LAB 2.0 samples, `tasks/verified-v1.json`, MIME `.eml` reader, `parse-doc` bind-mount & `LAB_SANDBOX_REMOTE_IMAGE`, unified `--verified` dashboard, 9/9 malformed Office XML repairs, VSD `§ 744.6` alignment, normalized `CHANGELOG.md` |
+| `HEAD` (`main`) | Post-audit handoff commit (see `git log -1`) | Phase 3 scaffolding + updated `HANDOFF.md` |
 
 ---
 
@@ -84,7 +84,14 @@ Original git `--author` metadata and `Upstream-PR: harveyai/harvey-labs#<N>` tra
   - `tasks/lab2-samples/transactional-sample/` — *Draft Disclosure Schedules* (54 docs, 44 criteria)
   - Attribution file placed outside `documents/` at [tasks/lab2-samples/ATTRIBUTION.md](tasks/lab2-samples/ATTRIBUTION.md).
 - **Extraction verification:** All **121** LAB 2.0 documents (`.docx`: 9, `.eml`: 52, `.pdf`: 51, `.pptx`: 2, `.xlsx`: 7) passed ZIP/XML integrity, `read_file_as_text`, sandbox `parse_doc`, and leading-NUL binary-guard checks with **0 issues**.
-- **Manifest:** [tasks/verified-v1.json](tasks/verified-v1.json) lists **22 verified tasks across 17 practice areas** (20 audited LAB 1.0 tasks + 2 LAB 2.0 samples), runnable via `--verified` in `lab_core.utils.list_tasks` and `lab_core.utils.sweep`.
+- **Manifest:** [tasks/verified-v1.json](tasks/verified-v1.json) lists **22 verified tasks across 17 practice areas** (20 audited LAB 1.0 tasks + 2 LAB 2.0 samples), runnable via `--verified` in `lab_core.utils.list_tasks`, `lab_core.utils.sweep`, and `lab_core.evaluation.compare`.
+
+### Post-Audit Follow-Up Fixes (Included in `v0.2.0-verified` = `9a6c78332`)
+1. **MIME-aware `.eml` reading (`e278ed77d`):** `format_eml_bytes()` in `lab_core/harness/tools.py` decodes multipart headers, body text, and nested `message/rfc822` forwards while replacing raw base64 attachments with an `[Attachments]` manifest across all 33 multipart LAB 2.0 `.eml` files (max output 4,174 chars, zero base64 leaks), keeping all 5,783 single-part LAB 1.0 `.eml` files byte-identical.
+2. **Sandbox `parse-doc` freshness & `LAB_SANDBOX_REMOTE_IMAGE` (`e278ed77d`):** Marked `lab_core/sandbox/parsers/parse_doc.py` executable and bind-mounted it read-only at `/usr/local/bin/parse-doc:ro` in `Sandbox._start_container()` so pre-pulled upstream images run `#258` fixes immediately. Added `LAB_SANDBOX_REMOTE_IMAGE` support (`local`/`none`/`build` skips pulling and builds from `lab_core/sandbox/Dockerfile`) in `sandbox.py` and `scripts/setup.sh`.
+3. **Unified `--verified` leaderboard dashboard (`b09eb513d`):** Added `compare_verified()` / `compare --verified` and routed `sweep --verified` to `["--verified"]`, outputting one dashboard at `results/comparisons/_verified/comparison.html`.
+4. **Remaining 2 malformed `.docx` XML repairs (`3160eba4f`):** Escaped bare `&` in `assumed-and-excluded-liabilities-schedule.docx` (`Cromdale &amp; Oakvale Capital, Inc.`) and `employee-census.docx` (`Calverley &amp; Whitcroft LLP`) under `corporate-ma/draft-asset-purchase-agreement/scenario-01/documents/` and added both to `tests/test_source_office_xml.py` (9/9 total, 0 malformed XML/ZIP across all 54,305 Office files in `tasks/`).
+5. **VSD `15 CFR § 744.6` alignment & changelog normalization (`3160eba4f`, `9a6c78332`):** Aligned the 3 `§ 744.6` sentences in `emcp-manual-excerpts.docx`, `internal-investigation-memo.docx`, and `thornbury-preliminary-assessment.docx` plus `C-035`/`C-076` (making the `§ 744.6` remark explicitly optional in `C-076`) in `international-trade-sanctions/draft-initial-voluntary-self/`, and normalized all fork entries in `CHANGELOG.md` to merge date `2026-12-23`.
 
 ---
 
@@ -94,8 +101,9 @@ Original git `--author` metadata and `Upstream-PR: harveyai/harvey-labs#<N>` tra
 | --- | --- | --- | --- | --- |
 | Baseline (`v1.5.0`) | Passed / Passed | `13107 passed, 63 skipped, 33 subtests passed` | — | — |
 | `v0.1.0-harness` (`fadaf2fc7`) | Passed / Passed | `13250 passed, 66 skipped, 33 subtests passed` | `OK: 74 members, 175,835 bytes, v1.5.0` | `Ran 3 tests in 6.776s — OK` |
-| `v0.2.0-verified` (`7c070de66`) | Passed / Passed | `13274 passed, 66 skipped, 33 subtests passed` | `OK: 74 members, 176,087 bytes, v1.5.0` | `Ran 3 tests in 7.553s — OK` |
-| Phase 3 (`HEAD`) | Passed / Passed | `13275 passed, 66 skipped, 33 subtests passed` | Verified below (after `README.md` wheel-URL fix) | Verified below |
+| Initial Phase 2 (`7c070de66`) | Passed / Passed | `13274 passed, 66 skipped, 33 subtests passed` | `OK: 74 members, 176,087 bytes, v1.5.0` | `Ran 3 tests in 7.553s — OK` |
+| Phase 3 (`bfab54b12`) | Passed / Passed | `13275 passed, 66 skipped, 33 subtests passed` | Verified | Verified |
+| `v0.2.0-verified` (`9a6c78332`, post-audit) | Passed / Passed | `13285 passed, 66 skipped, 33 subtests passed` | `OK: 74 members, 180,932 bytes, v1.5.0` | `Ran 3 tests in 6.546s — OK` |
 
 *(Live API tests remain skipped offline; `--podman` container tests remain skipped in offline CI.)*
 
