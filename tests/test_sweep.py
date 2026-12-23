@@ -304,7 +304,7 @@ def test_report_only_cli_output_layout(tmp_path, selection, output):
 def test_eval_only_cli_uses_existing_scores(tmp_path):
     _write_task(tmp_path, "area/task")
     _write_scores(tmp_path, "area/task")
-    result = _sweep_cli(tmp_path, "area/task", "--eval-only", "--judges", "claude-sonnet-4-6")
+    result = _sweep_cli(tmp_path, "area/task", "--eval-only", "--judges", "fixture")
     assert result.returncode == 0, result.stderr
     assert "PHASE 1" not in result.stdout
     assert "already scored" in result.stdout
