@@ -41,6 +41,15 @@ dependencies = [
 # default judge pair (Claude + GPT) and every other provider work without it.
 mistral = ["mistralai>=2.0.0"]
 
+[project.scripts]
+lab-run = "lab_core.harness.run:main"
+lab-eval = "lab_core.evaluation.run_eval:main"
+lab-report = "lab_core.evaluation.report:main"
+lab-compare = "lab_core.evaluation.compare:main"
+lab-sweep = "lab_core.utils.sweep:main"
+lab-tasks = "lab_core.utils.list_tasks:main"
+lab-describe = "lab_core.utils.describe_task:main"
+
 [project.urls]
 Repository = "https://github.com/harveyai/harvey-labs"
 

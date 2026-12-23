@@ -33,3 +33,16 @@ def test_readme_install_command_matches_pyproject_version():
         f"README install command points at {stale} but pyproject.toml is {version!r}. "
         "Update the README snippet in the same PR that bumps the version."
     )
+
+
+def test_console_scripts_resolve_to_callable_main():
+    """Every [project.scripts] entry point must import and name a callable."""
+    import importlib
+
+    pyproject = tomllib.loads((BENCH_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    scripts = pyproject["project"]["scripts"]
+    assert {"lab-run", "lab-eval", "lab-compare", "lab-sweep", "lab-tasks"} <= set(scripts)
+    for name, target in scripts.items():
+        module_name, _, attr = target.partition(":")
+        func = getattr(importlib.import_module(module_name), attr)
+        assert callable(func), f"{name} -> {target} is not callable"
