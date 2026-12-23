@@ -24,7 +24,10 @@ from pathlib import Path
 
 from lab_core import paths
 from lab_core.evaluation import charts
-from lab_core.evaluation.report import _normalize_dual_scores
+from lab_core.evaluation.report import (
+    _normalize_dual_scores,
+    summarize_deliverable_matches,
+)
 from lab_core.utils.stdio import force_utf8_stdio
 
 # Display name and standard input/output price per 1M tokens. Long-context
@@ -241,6 +244,7 @@ def _comparison_scores(scores_path: Path) -> dict:
         criteria = raw_scores.get("criteria_results", [])
         passed = sum(1 for criterion in criteria if criterion["verdict"] == "pass")
         total = len(criteria)
+        missed = total - passed
         all_pass = total > 0 and passed == total
         return {
             "scores": raw_scores,
@@ -249,6 +253,11 @@ def _comparison_scores(scores_path: Path) -> dict:
             "criterion_pass_fraction": passed / total if total else 0.0,
             "all_pass": all_pass,
             "all_pass_score": 1.0 if all_pass else 0.0,
+            "near_pass_1_score": 1.0 if total > 0 and missed <= 1 else 0.0,
+            "near_pass_2_score": 1.0 if total > 0 and missed <= 2 else 0.0,
+            "deliverable_match_counts": summarize_deliverable_matches(
+                raw_scores.get("deliverable_matches")
+            ),
             "judge_profile": "single",
         }
 
@@ -264,6 +273,22 @@ def _comparison_scores(scores_path: Path) -> dict:
         judge_scores.get("n_criteria", 0)
         for judge_scores in per_judge.values()
     )
+
+    def _dual_near_pass(max_missed: int) -> float:
+        if not per_judge:
+            return 0.0
+        hits = 0.0
+        for judge_scores in per_judge.values():
+            j_criteria = judge_scores.get("criteria_results", [])
+            j_total = judge_scores.get("n_criteria", len(j_criteria))
+            j_passed = judge_scores.get(
+                "n_passed",
+                sum(1 for c in j_criteria if c.get("verdict") == "pass"),
+            )
+            if j_total > 0 and (j_total - j_passed) <= max_missed:
+                hits += 1.0
+        return hits / len(per_judge)
+
     return {
         "scores": scores,
         "passed": passed,
@@ -271,6 +296,11 @@ def _comparison_scores(scores_path: Path) -> dict:
         "criterion_pass_fraction": raw_scores.get("dual_criterion_pass", 0.0),
         "all_pass": bool(raw_scores.get("all_pass", False)),
         "all_pass_score": raw_scores.get("dual_all_pass_rate", 0.0),
+        "near_pass_1_score": _dual_near_pass(1),
+        "near_pass_2_score": _dual_near_pass(2),
+        "deliverable_match_counts": summarize_deliverable_matches(
+            scores.get("deliverable_matches")
+        ),
         "judges": sorted(raw_scores.get("judges") or per_judge),
         # Older standard-dual artifacts predate the explicit profile field.
         "judge_profile": raw_scores.get(
@@ -341,6 +371,8 @@ def collect_runs(
         )
 
         criteria = scores.get("criteria_results", [])
+        deliv_counts = comparison["deliverable_match_counts"]
+        deliv_total = deliv_counts["total"]
 
         raw_runs.append({
             "pretty_label": pretty_label,
@@ -354,6 +386,15 @@ def collect_runs(
             "criterion_pass_fraction": comparison["criterion_pass_fraction"],
             "all_pass": comparison["all_pass"],
             "all_pass_score": comparison["all_pass_score"],
+            "near_pass_1_score": comparison["near_pass_1_score"],
+            "near_pass_2_score": comparison["near_pass_2_score"],
+            "deliverable_match_counts": deliv_counts,
+            "deliverable_exact_rate": (
+                deliv_counts["exact"] / deliv_total if deliv_total > 0 else None
+            ),
+            "deliverable_fallback_rate": (
+                deliv_counts["fallback"] / deliv_total if deliv_total > 0 else None
+            ),
             "judge_profile": comparison["judge_profile"],
             "doc_coverage": scores.get("doc_coverage", {}).get("documents_read", 0),
             "doc_total": scores.get("doc_coverage", {}).get("total_documents", 0),
@@ -411,6 +452,12 @@ def _aggregate_across_tasks(
                 "criterion_pass_fraction_sum": 0.0,
                 "all_pass_points": 0.0,
                 "all_pass_both_agree_runs": 0,
+                "near_pass_1_points": 0.0,
+                "near_pass_2_points": 0.0,
+                "deliverable_exact": 0,
+                "deliverable_fallback": 0,
+                "deliverable_missing": 0,
+                "deliverable_total": 0,
             }
         entry = by_model[label]
         entry["task_scores"][r["task"]] = r["score"]  # ty: ignore[invalid-assignment]
@@ -425,6 +472,22 @@ def _aggregate_across_tasks(
         entry["total_doc_total"] += r["doc_total"]
         entry["criterion_pass_fraction_sum"] += r["criterion_pass_fraction"]
         entry["all_pass_points"] += r["all_pass_score"]
+        missed = r["total_criteria"] - r["passed"]
+        np1 = r.get(
+            "near_pass_1_score",
+            1.0 if r["total_criteria"] > 0 and missed <= 1 else 0.0,
+        )
+        np2 = r.get(
+            "near_pass_2_score",
+            1.0 if r["total_criteria"] > 0 and missed <= 2 else 0.0,
+        )
+        entry["near_pass_1_points"] += np1
+        entry["near_pass_2_points"] += np2
+        deliv = r.get("deliverable_match_counts") or {}
+        entry["deliverable_exact"] += deliv.get("exact", 0)
+        entry["deliverable_fallback"] += deliv.get("fallback", 0)
+        entry["deliverable_missing"] += deliv.get("missing", 0)
+        entry["deliverable_total"] += deliv.get("total", 0)
         if r["all_pass"]:
             entry["all_pass_both_agree_runs"] += 1  # ty: ignore[unsupported-operator]
 
@@ -434,9 +497,8 @@ def _aggregate_across_tasks(
         scored_tasks = [t for t in task_list if t in task_scores]  # ty: ignore[unsupported-operator]
         n = len(scored_tasks)
 
-        # Report both existing aggregation conventions. Pooled gives every
-        # criterion equal weight (backend behavior); macro gives every task
-        # equal weight (internal standard-evaluator behavior).
+        # Report both existing aggregation conventions. Pooled (micro) gives
+        # every criterion equal weight; macro gives every task equal weight.
         total_criteria = entry["total_criteria"]
         criterion_pass_rate_pooled = (
             entry["total_passed"] / total_criteria  # ty: ignore[unsupported-operator]
@@ -450,13 +512,26 @@ def _aggregate_across_tasks(
         )
 
         all_pass_count = entry["all_pass_points"]
+        near_pass_1_count = entry["near_pass_1_points"]
+        near_pass_2_count = entry["near_pass_2_points"]
         if entry["judge_profile"] == "single":
             # Preserve the legacy integer count for existing single-judge
             # consumers. Dual judging can legitimately contribute half-points.
             all_pass_count = int(all_pass_count)  # ty: ignore[invalid-argument-type]
+            near_pass_1_count = int(near_pass_1_count)  # ty: ignore[invalid-argument-type]
+            near_pass_2_count = int(near_pass_2_count)  # ty: ignore[invalid-argument-type]
         all_pass_rate = all_pass_count / n if n > 0 else 0.0  # ty: ignore[unsupported-operator]
+        near_pass_1_rate = near_pass_1_count / n if n > 0 else 0.0  # ty: ignore[unsupported-operator]
+        near_pass_2_rate = near_pass_2_count / n if n > 0 else 0.0  # ty: ignore[unsupported-operator]
         both_agree_count = entry["all_pass_both_agree_runs"]
         both_agree_rate = both_agree_count / n if n > 0 else 0.0  # ty: ignore[unsupported-operator]
+        deliv_total = entry["deliverable_total"]
+        deliv_counts = {
+            "exact": entry["deliverable_exact"],
+            "fallback": entry["deliverable_fallback"],
+            "missing": entry["deliverable_missing"],
+            "total": deliv_total,
+        }
 
         results.append({
             "pretty_label": label,
@@ -464,8 +539,8 @@ def _aggregate_across_tasks(
             "effort": entry["effort"],
             "judge_profile": entry["judge_profile"],
             "score": all_pass_rate,
-            # Preserve the existing key as the pooled diagnostic so current
-            # charts and consumers remain backward compatible.
+            # Preserve the existing key as the pooled (micro) diagnostic so
+            # current charts and consumers remain backward compatible.
             "criterion_pass_rate": round(criterion_pass_rate_pooled, 4),
             "criterion_pass_rate_pooled": round(
                 criterion_pass_rate_pooled,
@@ -477,8 +552,23 @@ def _aggregate_across_tasks(
             ),
             "all_pass_count": all_pass_count,
             "all_pass_rate": all_pass_rate,
+            "near_pass_1_count": near_pass_1_count,
+            "near_pass_1_rate": near_pass_1_rate,
+            "near_pass_2_count": near_pass_2_count,
+            "near_pass_2_rate": near_pass_2_rate,
             "all_pass_both_agree_count": both_agree_count,
             "all_pass_both_agree_rate": round(both_agree_rate, 4),
+            "deliverable_match_counts": deliv_counts,
+            "deliverable_exact_rate": (
+                entry["deliverable_exact"] / deliv_total  # ty: ignore[unsupported-operator]
+                if deliv_total > 0  # ty: ignore[unsupported-operator]
+                else None
+            ),
+            "deliverable_fallback_rate": (
+                entry["deliverable_fallback"] / deliv_total  # ty: ignore[unsupported-operator]
+                if deliv_total > 0  # ty: ignore[unsupported-operator]
+                else None
+            ),
             "passed": entry["total_passed"],
             "total_criteria": total_criteria,
             "tasks_completed": n,
@@ -581,10 +671,10 @@ def compare_area(area: str, save_images: bool = False) -> Path | None:
 
     figs = {}
 
-    # Leaderboard (all-pass rate)
+    # Leaderboard (macro all-pass rate)
     figs["leaderboard"] = charts.leaderboard_table(
         runs=aggregated,
-        title=f"Leaderboard (all-pass rate): {area}",
+        title=f"Leaderboard (macro all-pass rate): {area}",
     )
 
     # Grouped bars
@@ -621,6 +711,7 @@ def compare_area(area: str, save_images: bool = False) -> Path | None:
             runs=cost_aggregated,
             x_field="cost",
             x_label="Total Cost (USD)",
+            y_label="All-pass rate — macro (equal weight per task)",
             title=f"Quality vs Cost: {area}",
         )
 
@@ -630,6 +721,7 @@ def compare_area(area: str, save_images: bool = False) -> Path | None:
             runs=aggregated,
             x_field="wall_clock",
             x_label="Total Latency (seconds)",
+            y_label="All-pass rate — macro (equal weight per task)",
             title=f"Quality vs Latency: {area}",
         )
 
@@ -740,7 +832,7 @@ def _compare_multi_task(
         title=rubric_vs_allpass_title,
     )
 
-    # Pareto plots — rubric score (mean pass rate across criteria)
+    # Pareto plots — rubric score (micro criterion pass rate across criteria)
     cost_aggregated = [a for a in aggregated if a.get("cost_known", True)]
     if any(a["cost"] > 0 for a in cost_aggregated):
         figs["pareto_cost"] = charts.pareto_scatter(
@@ -749,7 +841,7 @@ def _compare_multi_task(
             x_label="Total Cost (USD; cheaper →)",
             title=f"Rubric score vs. cost ({pareto_scope_label})",
             y_field="criterion_pass_rate",
-            y_label="Criterion pass rate (passed criteria / total criteria)",
+            y_label="Criterion pass rate — micro (passed / total criteria)",
             y_max=1.05,
         )
 
@@ -760,12 +852,12 @@ def _compare_multi_task(
             x_label="Total Latency (seconds; faster →)",
             title=f"Rubric score vs. latency ({pareto_scope_label})",
             y_field="criterion_pass_rate",
-            y_label="Criterion pass rate (passed criteria / total criteria)",
+            y_label="Criterion pass rate — micro (passed / total criteria)",
             y_max=1.05,
         )
 
-    # Pareto plots — all-pass rate (legal-production metric)
-    all_pass_label = "All-pass rate (mean across judges per task)"
+    # Pareto plots — all-pass rate (macro legal-production metric)
+    all_pass_label = "All-pass rate — macro (equal weight per task)"
     if any(a["cost"] > 0 for a in cost_aggregated):
         figs["pareto_allpass_cost"] = charts.pareto_scatter(
             runs=cost_aggregated,
@@ -816,7 +908,7 @@ def compare_verified(save_images: bool = False) -> Path | None:
     return _compare_multi_task(
         runs,
         out_dir=paths.results_dir() / "comparisons" / "_verified",
-        leaderboard_title="Verified Subset Leaderboard (verified-v1, all-pass rate)",
+        leaderboard_title="Verified Subset Leaderboard (verified-v1, macro all-pass rate)",
         heatmap_title="Model Scores Across Verified Tasks (verified-v1)",
         bump_title="Ranking Across Verified Tasks (verified-v1)",
         radar_title="Model Profiles Across Verified Practice Areas",
@@ -838,7 +930,7 @@ def compare_all(save_images: bool = False) -> Path | None:
     return _compare_multi_task(
         runs,
         out_dir=paths.results_dir() / "comparisons" / "_global",
-        leaderboard_title="Global Leaderboard (all-pass rate)",
+        leaderboard_title="Global Leaderboard (macro all-pass rate)",
         heatmap_title="Model Scores Across All Tasks",
         bump_title="Ranking Across All Tasks",
         radar_title="Model Profiles Across Practice Areas",

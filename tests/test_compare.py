@@ -661,3 +661,194 @@ def test_invalid_lab_model_pricing_raises(monkeypatch):
     monkeypatch.setenv("LAB_MODEL_PRICING", "{not json")
     with pytest.raises(ValueError, match="LAB_MODEL_PRICING"):
         compare._model_info("anything")
+
+
+def test_near_pass_and_deliverable_match_rates_single_and_dual(tmp_path, monkeypatch):
+    from lab_core.evaluation import compare, report
+
+    monkeypatch.setattr(compare.paths, "results_dir", lambda: tmp_path)
+
+    # Single-judge model across 3 tasks: 0 misses, 1 miss, 2 misses.
+    single_specs = [
+        (
+            "area/t1",
+            ["pass", "pass", "pass"],
+            {"a.docx": {"file": "a.docx", "method": "exact"}},
+        ),
+        (
+            "area/t2",
+            ["pass", "pass", "fail"],
+            {"b.docx": {"file": "b_draft.docx", "method": "fuzzy"}},
+        ),
+        (
+            "area/t3",
+            ["pass", "fail", "fail"],
+            {
+                "c.docx": {"file": "c.docx", "method": "exact"},
+                "d.xlsx": {"file": None, "method": "missing"},
+            },
+        ),
+    ]
+    for task, verdicts, deliv in single_specs:
+        run_dir = tmp_path / task / "single" / "20260101-120000"
+        run_dir.mkdir(parents=True)
+        (run_dir / "config.json").write_text(json.dumps({"model": "gpt-5.5"}))
+        (run_dir / "scores.json").write_text(
+            json.dumps({
+                "task": task,
+                "run_id": str(run_dir.relative_to(tmp_path)),
+                "criteria_results": [
+                    {"id": f"C-{i:03d}", "title": f"C{i}", "verdict": v, "reasoning": v}
+                    for i, v in enumerate(verdicts, 1)
+                ],
+                "deliverable_matches": deliv,
+                "cost": {"input_tokens": 100, "output_tokens": 20},
+            })
+        )
+
+    # Dual-judge run: judge A misses 1, judge B misses 2 -> near_pass_1=0.5, near_pass_2=1.0.
+    dual_dir = tmp_path / "area/t1" / "dual" / "20260101-130000"
+    dual_dir.mkdir(parents=True)
+    (dual_dir / "config.json").write_text(json.dumps({"model": "claude-sonnet-4-6"}))
+    dual_deliv = {
+        "a.docx": {"file": "a.docx", "method": "exact"},
+        "b.xlsx": {"file": "out.xlsx", "method": "only_file_with_extension"},
+    }
+    (dual_dir / "scores_dual.json").write_text(
+        json.dumps({
+            "task": "area/t1",
+            "run_id": str(dual_dir.relative_to(tmp_path)),
+            "judges": ["claude-sonnet-4-6", "gpt-5.5"],
+            "per_judge": {
+                "claude-sonnet-4-6": {
+                    "n_passed": 2,
+                    "n_criteria": 3,
+                    "deliverable_matches": dual_deliv,
+                    "criteria_results": [
+                        {"id": "C-001", "title": "C1", "verdict": "pass", "reasoning": "ok"},
+                        {"id": "C-002", "title": "C2", "verdict": "pass", "reasoning": "ok"},
+                        {"id": "C-003", "title": "C3", "verdict": "fail", "reasoning": "miss"},
+                    ],
+                },
+                "gpt-5.5": {
+                    "n_passed": 1,
+                    "n_criteria": 3,
+                    "deliverable_matches": dual_deliv,
+                    "criteria_results": [
+                        {"id": "C-001", "title": "C1", "verdict": "pass", "reasoning": "ok"},
+                        {"id": "C-002", "title": "C2", "verdict": "fail", "reasoning": "miss"},
+                        {"id": "C-003", "title": "C3", "verdict": "fail", "reasoning": "miss"},
+                    ],
+                },
+            },
+            "dual_criterion_pass": 0.5,
+            "dual_all_pass_rate": 0.0,
+            "all_pass": False,
+        })
+    )
+
+    runs = compare.collect_runs()
+    agg = {row["pretty_label"]: row for row in compare._aggregate_across_tasks(runs, ["area/t1", "area/t2", "area/t3"])}
+
+    single = agg["GPT-5.5"]
+    assert single["all_pass_count"] == 1
+    assert single["near_pass_1_count"] == 2
+    assert single["near_pass_1_rate"] == pytest.approx(2 / 3)
+    assert single["near_pass_2_count"] == 3
+    assert single["near_pass_2_rate"] == pytest.approx(1.0)
+    assert single["deliverable_match_counts"] == {"exact": 2, "fallback": 1, "missing": 1, "total": 4}
+    assert single["deliverable_exact_rate"] == pytest.approx(0.5)
+    assert single["deliverable_fallback_rate"] == pytest.approx(0.25)
+
+    dual = agg["Sonnet 4.6 [dual]"]
+    assert dual["near_pass_1_count"] == pytest.approx(0.5)
+    assert dual["near_pass_1_rate"] == pytest.approx(0.5)
+    assert dual["near_pass_2_count"] == pytest.approx(1.0)
+    assert dual["near_pass_2_rate"] == pytest.approx(1.0)
+    assert dual["deliverable_match_counts"] == {"exact": 1, "fallback": 1, "missing": 0, "total": 2}
+    assert dual["deliverable_exact_rate"] == pytest.approx(0.5)
+    assert dual["deliverable_fallback_rate"] == pytest.approx(0.5)
+
+    # Leaderboard table renders macro/micro labels, near-pass columns, and deliverable exact/fuzzy share.
+    fig = charts.leaderboard_table(list(agg.values()), title="Leaderboard (macro all-pass rate)")
+    try:
+        table = fig.axes[0].tables[0]
+        headers = [table[0, col].get_text().get_text() for col in range(len(table.get_celld()) // (len(agg) + 1))]
+        assert "All-pass (macro)" in headers
+        assert "≤1 Miss" in headers
+        assert "≤2 Miss" in headers
+        assert "Passed (micro)" in headers
+        assert "Deliv. Exact/Fuzzy" in headers
+        all_cells = [cell.get_text().get_text() for cell in table.get_celld().values()]
+        assert "50% / 25%" in all_cells
+        assert "50% / 50%" in all_cells
+    finally:
+        charts.plt.close(fig)
+
+    # Per-run HTML report includes deliverable matching summary for dual-judge runs too.
+    monkeypatch.setattr(report.paths, "results_dir", lambda: tmp_path)
+    report_path = report.generate_report(str(dual_dir.relative_to(tmp_path)))
+    html = report_path.read_text(encoding="utf-8")
+    assert "Deliverable Matching" in html
+    assert "Exact: 1/2 (50%)" in html
+    assert "Fallback/fuzzy: 1/2 (50%)" in html
+    assert "only_file_with_extension" in html
+
+
+def test_macro_micro_axis_labels_on_global_charts(monkeypatch):
+    from lab_core.evaluation import compare
+
+    pareto_calls: list[dict] = []
+    monkeypatch.setattr(compare.charts, "pareto_scatter", lambda **k: pareto_calls.append(k))
+    monkeypatch.setattr(compare.charts, "leaderboard_table", lambda **k: None)
+    monkeypatch.setattr(compare.charts, "task_heatmap", lambda **k: None)
+    monkeypatch.setattr(compare.charts, "bump_chart", lambda **k: None)
+    monkeypatch.setattr(compare.charts, "radar_plot", lambda **k: None)
+    monkeypatch.setattr(compare.charts, "all_pass_distribution", lambda **k: None)
+    monkeypatch.setattr(compare.charts, "rubric_vs_allpass_bars", lambda **k: None)
+    monkeypatch.setattr(compare.charts.plt, "close", lambda *a, **k: None)
+    monkeypatch.setattr(compare, "_write_html", lambda **k: Path("out.html"))
+    monkeypatch.setattr(
+        compare,
+        "collect_runs",
+        lambda *a, **k: [
+            {
+                "pretty_label": "Model A",
+                "model": "gpt-5.5",
+                "effort": "medium",
+                "task": "area/task-1",
+                "score": 1.0,
+                "all_pass": True,
+                "all_pass_score": 1.0,
+                "passed": 4,
+                "total_criteria": 4,
+                "criterion_pass_fraction": 1.0,
+                "total_tokens": 100,
+                "wall_clock": 10.0,
+                "cost": 0.05,
+                "doc_coverage": 1,
+                "doc_total": 1,
+            }
+        ],
+    )
+
+    compare.compare_all(save_images=False)
+    micro_calls = [c for c in pareto_calls if c.get("y_field") == "criterion_pass_rate"]
+    macro_calls = [c for c in pareto_calls if c.get("y_field") == "all_pass_rate"]
+    assert micro_calls and all("micro" in c["y_label"] for c in micro_calls)
+    assert macro_calls and all("macro" in c["y_label"] for c in macro_calls)
+
+    monkeypatch.undo()
+    bar_fig = charts.rubric_vs_allpass_bars([
+        {
+            "pretty_label": "Model A",
+            "model": "gpt-5.5",
+            "all_pass_rate": 1.0,
+            "criterion_pass_rate": 1.0,
+        }
+    ])
+    try:
+        ylabel = bar_fig.axes[0].get_ylabel()
+        assert "macro" in ylabel and "micro" in ylabel
+    finally:
+        charts.plt.close(bar_fig)

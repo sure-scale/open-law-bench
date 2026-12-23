@@ -49,6 +49,7 @@ lab-compare = "lab_core.evaluation.compare:main"
 lab-sweep = "lab_core.utils.sweep:main"
 lab-tasks = "lab_core.utils.list_tasks:main"
 lab-describe = "lab_core.utils.describe_task:main"
+lab-lint-rubrics = "lab_core.utils.lint_rubrics:main"
 
 [project.urls]
 Repository = "https://github.com/harveyai/harvey-labs"

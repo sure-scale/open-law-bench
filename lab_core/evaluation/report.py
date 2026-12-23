@@ -6,11 +6,38 @@ Usage:
 """
 
 import argparse
+from html import escape
 import json
 from pathlib import Path
 
 from lab_core import paths
 from lab_core.utils.stdio import force_utf8_stdio
+
+
+def summarize_deliverable_matches(
+    deliverable_matches: dict[str, dict[str, str | None]] | None,
+) -> dict[str, int]:
+    """Count exact, fallback/fuzzy, and missing deliverable matches."""
+    exact = 0
+    fallback = 0
+    missing = 0
+    if isinstance(deliverable_matches, dict):
+        for match in deliverable_matches.values():
+            if not isinstance(match, dict):
+                continue
+            method = match.get("method")
+            if method == "exact":
+                exact += 1
+            elif method in {"only_file_with_extension", "fuzzy", "llm"}:
+                fallback += 1
+            elif method == "missing":
+                missing += 1
+    return {
+        "exact": exact,
+        "fallback": fallback,
+        "missing": missing,
+        "total": exact + fallback + missing,
+    }
 
 
 def _normalize_dual_scores(dual: dict) -> dict:
@@ -52,10 +79,12 @@ def _normalize_dual_scores(dual: dict) -> dict:
         })
 
     doc_coverage = {}
+    deliverable_matches = {}
     for scores in per_judge.values():
-        if scores.get("doc_coverage"):
+        if not doc_coverage and scores.get("doc_coverage"):
             doc_coverage = scores["doc_coverage"]
-            break
+        if not deliverable_matches and scores.get("deliverable_matches"):
+            deliverable_matches = scores["deliverable_matches"]
 
     return {
         "run_id": dual.get("run_id", ""),
@@ -65,6 +94,7 @@ def _normalize_dual_scores(dual: dict) -> dict:
         "score": dual.get("dual_criterion_pass", 0.0),
         "criteria_results": merged_criteria,
         "doc_coverage": doc_coverage,
+        "deliverable_matches": deliverable_matches,
     }
 
 
@@ -83,10 +113,35 @@ def generate_report(run_id: str) -> Path:
         scores = _normalize_dual_scores(dual)
 
     cov = scores.get("doc_coverage", {})
+    deliverable_matches = scores.get("deliverable_matches") or {}
+    match_counts = summarize_deliverable_matches(deliverable_matches)
     criteria = scores.get("criteria_results", [])
     passed = sum(1 for c in criteria if c["verdict"] == "pass")
     total = len(criteria)
     all_pass = total > 0 and passed == total
+
+    deliverables_html = ""
+    if match_counts["total"] > 0:
+        exact_pct = match_counts["exact"] / match_counts["total"]
+        fallback_pct = match_counts["fallback"] / match_counts["total"]
+        missing_pct = match_counts["missing"] / match_counts["total"]
+        rows_html = []
+        for expected_name, match in deliverable_matches.items():
+            if not isinstance(match, dict):
+                continue
+            matched_file = match.get("file") or "—"
+            method = match.get("method") or "unknown"
+            rows_html.append(
+                f"<li><code>{escape(str(expected_name))}</code> &rarr; "
+                f"<code>{escape(str(matched_file))}</code> ({escape(str(method))})</li>"
+            )
+        deliverables_html = (
+            f"<h2>Deliverable Matching</h2>\n"
+            f"<p class=\"meta\">Exact: {match_counts['exact']}/{match_counts['total']} ({exact_pct:.0%}) "
+            f"&middot; Fallback/fuzzy: {match_counts['fallback']}/{match_counts['total']} ({fallback_pct:.0%}) "
+            f"&middot; Missing: {match_counts['missing']}/{match_counts['total']} ({missing_pct:.0%})</p>\n"
+            f"<ul>{''.join(rows_html)}</ul>\n"
+        )
 
     criteria_html = []
     for c in criteria:
@@ -179,6 +234,7 @@ def generate_report(run_id: str) -> Path:
   </div>
 </div>
 
+{deliverables_html}
 <h2>Criteria ({passed} passed, {total - passed} failed)</h2>
 {"".join(criteria_html)}
 

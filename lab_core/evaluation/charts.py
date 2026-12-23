@@ -64,6 +64,11 @@ def leaderboard_table(
         columns = ["rank", "model", "score", "all_pass", "passed", "docs", "tokens", "time", "cost"]
 
     sorted_runs = sorted(runs, key=lambda r: r["score"], reverse=True)
+    is_aggregated = any("all_pass_count" in r for r in sorted_runs)
+    has_deliverables = any(
+        (r.get("deliverable_match_counts") or {}).get("total", 0) > 0
+        for r in sorted_runs
+    )
 
     rows = []
     for i, r in enumerate(sorted_runs):
@@ -77,22 +82,54 @@ def leaderboard_table(
         else:
             all_pass_cell = "yes" if r.get("all_pass") else "no"
 
-        rows.append([
+        row: list[object] = [
             i + 1,
             r["pretty_label"],
             f"{r['score']:.2f}",
             all_pass_cell,
-            f"{r['passed']}/{r['total_criteria']}",
+        ]
+        if is_aggregated:
+            np1 = r.get("near_pass_1_rate")
+            np2 = r.get("near_pass_2_rate")
+            row.append(f"{np1:.0%}" if np1 is not None else "—")
+            row.append(f"{np2:.0%}" if np2 is not None else "—")
+
+        row.append(f"{r['passed']}/{r['total_criteria']}")
+
+        if has_deliverables:
+            deliv = r.get("deliverable_match_counts") or {}
+            deliv_total = deliv.get("total", 0)
+            if deliv_total > 0:
+                exact_share = deliv.get("exact", 0) / deliv_total
+                fuzzy_share = deliv.get("fallback", 0) / deliv_total
+                row.append(f"{exact_share:.0%} / {fuzzy_share:.0%}")
+            else:
+                row.append("—")
+
+        row.extend([
             f"{r['doc_coverage']}/{r['doc_total']}",
             f"{r['total_tokens'] // 1000}k",
             f"{r['wall_clock']:.0f}s",
             "—" if not r.get("cost_known", True) else f"${r['cost']:.2f}",
         ])
+        rows.append(row)
 
-    col_labels = ["#", "Model", "Score", "All-pass", "Passed", "Docs", "Tokens", "Time", "Cost"]
+    col_labels = [
+        "#",
+        "Model",
+        "Score",
+        "All-pass (macro)" if is_aggregated else "All-pass",
+    ]
+    if is_aggregated:
+        col_labels.extend(["≤1 Miss", "≤2 Miss"])
+    col_labels.append("Passed (micro)" if is_aggregated else "Passed")
+    if has_deliverables:
+        col_labels.append("Deliv. Exact/Fuzzy")
+    col_labels.extend(["Docs", "Tokens", "Time", "Cost"])
 
+    fig_width = 10 + (2.0 if is_aggregated else 0.0) + (1.5 if has_deliverables else 0.0)
     fig_height = max(1.5, 0.4 * len(rows) + 0.8)
-    fig, ax = plt.subplots(figsize=(10, fig_height))
+    fig, ax = plt.subplots(figsize=(fig_width, fig_height))
     ax.axis("off")
     ax.set_title(title, fontsize=13, fontweight="bold", pad=12)
 
@@ -623,7 +660,7 @@ def rubric_vs_allpass_bars(
     ax.set_xticks(x)
     ax.set_xticklabels(labels, rotation=30, ha="right")
     ax.set_ylim(0, 1.05)
-    ax.set_ylabel("Rate (0-1)")
+    ax.set_ylabel("Rate (0–1; all-pass: macro, pooled criterion: micro)")
     ax.set_title(title, fontsize=13, fontweight="bold", pad=12)
     ax.legend(loc="upper right", fontsize=9)
     ax.grid(axis="y", alpha=0.25)

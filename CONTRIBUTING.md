@@ -105,10 +105,14 @@ Field notes:
 
 Each criterion is pass/fail. The task receives `1.0` only when every criterion passes.
 
-Good criteria are specific:
+Good criteria are specific and auditable:
 
-- Name the required fact, issue, clause, calculation, deadline, or drafting move.
-- Include expected numbers, dates, parties, and thresholds when relevant.
+- Use standard `C-NNN` IDs (for example `C-001`, `C-002`) with no duplicate IDs inside a task.
+- Phrase `match_criteria` with explicit pass and fail boundaries (`PASS if ... FAIL if ...` or `PASS if ... Otherwise FAIL.`) so judges apply a deterministic binary standard.
+- Follow a clear section order where applicable: **Issues → Citations → Identification/Analysis → Facts → Distractors → Recommendations → Overall**.
+- Put human legal expert effort into **unanchored analytical / issue-identification criteria** — fact extraction and citation checks have natural document anchors, whereas legal analysis criteria are where vague rubrics most often create false passes or false fails.
+- Include targeted **distractor criteria** (e.g., `does NOT claim...` / `does NOT fabricate...`) where a source document invites a common false inference or conflation, providing built-in hallucination resistance without inflating rubric length.
+- Name the required fact, issue, clause, calculation, deadline, or drafting move, including expected numbers, dates, parties, and thresholds when relevant.
 - State common failure modes in the `FAIL if` language.
 - Scope criteria to the deliverable files the judge should read.
 - Avoid "nice to have" padding. All-pass scoring treats every criterion as launch-critical.
@@ -119,7 +123,15 @@ Do not add legacy `weight` fields. Criteria are equally weighted under the curre
 
 ```bash
 uv run --no-sync python -m lab_core.utils.describe_task <practice-area>/<task-id>
+uv run --no-sync python -m lab_core.utils.lint_rubrics --task <practice-area>/<task-id> --strict
+uv run --no-sync python -m lab_core.utils.lint_rubrics --verified
 uv run --no-sync pytest tests/test_task_integrity.py tests/test_verified_manifest.py tests/test_source_office_xml.py
+```
+
+For corpus-wide QA triage (warning-only by default, exit 0), run:
+
+```bash
+uv run --no-sync python -m lab_core.utils.lint_rubrics --all
 ```
 
 Run a short model smoke test when practical:

@@ -119,3 +119,13 @@ def test_list_tasks_flags_quarantined_tasks():
 
     flagged = {t["id"] for t in discover_tasks() if t["quarantined"]}
     assert flagged == {e["id"] for e in json.loads(QUARANTINE_PATH.read_text(encoding="utf-8"))["tasks"]}
+
+
+def test_verified_manifest_rubrics_pass_strict_structure_lint():
+    """Enforce C-NNN IDs, unique IDs, and explicit PASS/FAIL phrasing on verified-v1."""
+    from lab_core.utils.lint_rubrics import lint_tasks
+    from lab_core.utils.manifests import verified_task_ids
+
+    issues, stats = lint_tasks(verified_task_ids(), skip_declarative_pass_fail=True)
+    assert stats["tasks_checked"] >= 20
+    assert issues == [], f"Unexpected rubric lint issues in verified-v1: {issues[:10]}"
