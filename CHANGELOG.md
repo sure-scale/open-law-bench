@@ -54,6 +54,54 @@ maps any entry to the merge commit that introduced it.
 
 # Changes
 
+## 2026-12-23 · Post-v0.2.0 · [reporting]
+Added Near-Pass Rates (`≤1` and `≤2` missed criteria), explicit macro vs. micro
+labels on leaderboard tables and Pareto/bar chart axes, and per-model
+exact-vs-fuzzy deliverable match shares in `compare.py`, `charts.py`, and
+`report.py` (computed from existing `deliverable_matches` metadata). Added
+`lab_core.utils.lint_rubrics` (`lab-lint-rubrics`) to check `C-NNN` IDs,
+duplicate IDs, and `PASS if` / `FAIL` clauses (strict on `tasks/verified-v1.json`,
+warning-only triage report across the full corpus).
+Impact: reporting and QA only; scores are unchanged.
+
+## 2026-12-23 · Post-v0.2.0 · [grading]
+Added an opt-in dual-judge tie-breaker (`run_eval --tiebreaker MODEL` and
+`sweep --tiebreaker MODEL`). When supplied on a dual-judge run, a third judge
+grades only the criteria where the two panel judges disagreed (skipping the
+third judge entirely on full agreement) and writes a 2-of-3 majority summary
+to a new `tiebreaker` block in `scores_dual.json`.
+Impact: opt-in only; existing `dual_criterion_pass`, `dual_all_pass_rate`, and
+`all_pass` fields are unchanged.
+
+## 2026-12-23 · Post-v0.2.0 · [grading]
+Reduced judge API cost and latency via prompt caching and cache-friendly
+scheduling: `AnthropicAdapter` marks the shared task + deliverable prefix with
+an ephemeral `cache_control` breakpoint; `score_rubric` grades one criterion per
+deliverable set first to warm provider caches before fanning out concurrently
+and extracts each deliverable once per scoring run.
+Impact: cost and latency only; prompt text and verdict inputs are unchanged.
+
+## 2026-12-23 · Post-v0.2.0 · [harness]
+Added custom-model sweep/comparison support (`sweep --custom-model PROVIDER/MODEL[:EFFORT]`,
+`compare --allow-unknown-models` / `LAB_ALLOW_UNKNOWN_MODELS=1`, and
+`LAB_MODEL_PRICING`), console script entry points (`lab-run`, `lab-eval`,
+`lab-report`, `lab-compare`, `lab-sweep`, `lab-tasks`, `lab-describe`,
+`lab-lint-rubrics`), and `tasks/quarantined-v1.json` (starting with Issue #255).
+Multi-task sweeps (`--task all` or area selections) skip quarantined tasks by
+default; direct single-task selection runs with a warning.
+Impact: single-task and known-model behavior unchanged; multi-task sweeps over
+`employment-labor` or `all` exclude quarantined tasks unless `--include-quarantined`
+is passed.
+
+## 2026-12-23 · Post-v0.2.0 · [harness/grading]
+Unified `.docx` and `.xlsx` extraction through `lab_core.sandbox.parsers.parse_doc`:
+recovers uncached `.xlsx` formula values/expressions and cell notes alongside
+cached values, and materializes Word `w:numPr` auto-numbering (completing
+Issue #210) in both the host grader (`scoring.py`) and in-sandbox `parse-doc`.
+Impact: harness and grading, all providers, tasks whose `.xlsx` files contain
+uncached formulas or cell notes or whose `.docx` files rely on Word `w:numPr`
+numbering. Scores on affected tasks are not directly comparable to earlier commits.
+
 ## 2026-12-23 · Follow-up · [harness]
 Added MIME-aware `.eml` reading in `ToolExecutor._read_and_parse()` (decoding
 headers, body text, and nested `message/rfc822` forwards while replacing raw
