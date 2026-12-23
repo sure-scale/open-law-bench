@@ -269,7 +269,7 @@ def _read_docx_headers_footers(path: Path) -> list[_DocxHeaderFooter]:
             }
             # The part each (reference tag, page type) points to, carried into later sections.
             in_use: dict[tuple[str, str], str] = {}
-            part_cache: dict[str, ET.Element | None] = {}
+            part_cache: dict[str, ElementTree.Element | None] = {}
             for section in document_root.iter(f"{_WORDML_NS}sectPr"):
                 if section in superseded:
                     continue

@@ -665,7 +665,7 @@ class TestDeliverableMatchMethods:
     def test_records_llm_match(self, tmp_path, monkeypatch):
         monkeypatch.setattr(
             "lab_core.evaluation.scoring._llm_match_deliverables",
-            lambda unresolved, available_files, output_dir: {"engagement-letter.docx": "draft.docx"},
+            lambda unresolved, available_files, output_dir, judge=None: {"engagement-letter.docx": "draft.docx"},
         )
         result = _match_deliverables_with_methods(
             {"engagement-letter.docx": "engagement-letter.docx"},
@@ -677,7 +677,7 @@ class TestDeliverableMatchMethods:
     def test_unmatched_llm_answer_stays_missing(self, tmp_path, monkeypatch):
         monkeypatch.setattr(
             "lab_core.evaluation.scoring._llm_match_deliverables",
-            lambda unresolved, available_files, output_dir: {"engagement-letter.docx": None},
+            lambda unresolved, available_files, output_dir, judge=None: {"engagement-letter.docx": None},
         )
         result = _match_deliverables_with_methods(
             {"engagement-letter.docx": "engagement-letter.docx"},
