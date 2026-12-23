@@ -1,6 +1,8 @@
 """Validation tests for the curated tasks/verified-v1.json manifest."""
 
 import json
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 BENCH_ROOT = Path(__file__).resolve().parent.parent
@@ -55,3 +57,27 @@ def test_verified_manifest_includes_lab2_samples_and_excludes_warn_issue_255():
     # Manifest remains a strict curated subset, not the full ~2,012-task corpus.
     total_tasks = sum(1 for p in TASKS_DIR.rglob("task.json") if len(p.relative_to(TASKS_DIR).parts) >= 2)
     assert len(ids) < total_tasks / 5
+
+
+def test_verified_manifest_office_documents_have_valid_xml():
+    """Enforce the Document Integrity Rule across every non-shared Office source in verified-v1."""
+    office_exts = {".docx", ".xlsx", ".pptx"}
+    for entry in _load_manifest()["tasks"]:
+        tid = entry["id"]
+        tdir = TASKS_DIR / tid
+        cfg = json.loads((tdir / "task.json").read_text(encoding="utf-8"))
+        # Skip shared firm-knowledge DMS tree here (checked selectively in targeted tests).
+        if cfg.get("docs_dir"):
+            continue
+        docs_dir = tdir / "documents"
+        for path in sorted(docs_dir.rglob("*")):
+            if not path.is_file() or path.suffix.lower() not in office_exts:
+                continue
+            with zipfile.ZipFile(path) as archive:
+                assert archive.testzip() is None, f"Corrupt zip in {path}"
+                for member in archive.namelist():
+                    if member.endswith((".xml", ".rels")):
+                        try:
+                            ET.fromstring(archive.read(member))
+                        except ET.ParseError as exc:
+                            raise AssertionError(f"{path}: {member}: {exc}") from exc

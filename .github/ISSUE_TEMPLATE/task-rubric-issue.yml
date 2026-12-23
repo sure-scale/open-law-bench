@@ -1,0 +1,33 @@
+name: Task / Rubric Issue
+description: Report a factual, citation, source-document, or wording defect in a benchmark task.
+title: "[tasks] <area>/<slug>: <short summary>"
+labels: ["dataset", "needs-triage"]
+body:
+  - type: input
+    id: task_id
+    attributes:
+      label: Task ID
+      placeholder: e.g. corporate-governance/draft-action-by-incorporator
+    validations:
+      required: true
+  - type: input
+    id: criteria
+    attributes:
+      label: Affected criterion ID(s) / document(s)
+      placeholder: e.g. C-011, documents/example.docx
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Primary-source evidence
+      description: Quote exact passages, cell coordinates, or XML excerpts from the task's `documents/` folder and/or verify primary legal citations (jurisdiction, subsection, in-force status).
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed objective fix
+      description: Explain the smallest neutral fix supported by the source documents or governing law (without favoring any specific model or product).
+    validations:
+      required: true

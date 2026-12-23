@@ -1,0 +1,36 @@
+name: Harness / Grader / Reporting Bug
+description: Report a bug in `lab_core` (harness, sandbox, document extraction, judge, scoring, sweep, or reporting).
+title: "[grading|harness|reporting] <short summary>"
+labels: ["bug", "needs-triage"]
+body:
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Surface
+      options:
+        - grading / extraction
+        - judge / adapters
+        - harness / tools
+        - sandbox
+        - reporting / sweep
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: Provide an offline reproduction (command, snippet, or synthetic fixture) and exact version/commit SHA.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. actual behavior
+    validations:
+      required: true
+  - type: checkbox
+    id: score_impact
+    attributes:
+      label: Score-affecting?
+      options:
+        - label: This bug can change benchmark pass/fail outcomes or reported metrics.

@@ -1,70 +1,100 @@
-<p align="center">
-  <img src="docs/assets/lab-hero.png" alt="Harvey LAB" width="100%">
-</p>
+# Open Legal Agent Bench
 
-<p align="center">
-  <strong>Legal Agent Benchmark (LAB): An open-source benchmark for evaluating agents on real legal work.</strong>
-</p>
+An independent, auditable, open-source community fork of Harvey AI's **Legal Agent Benchmark** (`harveyai/harvey-labs`, MIT License), incorporating repaired evaluation/extraction infrastructure, primary-source-verified task and rubric fixes, and the two public MIT-licensed sample tasks from `harveyai/legalagentbenchmark-2.0`.
 
-<p align="center">
-  <a href="https://github.com/harveyai/harvey-labs/tags"><img alt="Latest version" src="https://img.shields.io/github/v/tag/harveyai/harvey-labs?display_name=tag&sort=semver&style=flat-square&label=version"></a>
-  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green?style=flat-square">
-  <img alt="Legal practice areas" src="https://img.shields.io/badge/legal%20practice%20areas-24%20%2B%20contracting-0E7C7B?style=flat-square">
-  <img alt="Tasks" src="https://img.shields.io/badge/tasks-2010-4F46E5?style=flat-square">
-  <a href="https://github.com/harveyai/harvey-labs/actions/workflows/validate-task-schema.yml"><img alt="Test suite" src="https://github.com/harveyai/harvey-labs/actions/workflows/validate-task-schema.yml/badge.svg?branch=main"></a>
-</p>
+> **Attribution & Non-Affiliation:** Built on [`harveyai/harvey-labs`](https://github.com/harveyai/harvey-labs) (`v1.5.0`, Copyright (c) 2026 Harvey AI, MIT License) and the two public sample tasks from [`harveyai/legalagentbenchmark-2.0`](https://huggingface.co/datasets/harveyai/legalagentbenchmark-2.0) (Copyright (c) 2026 Harvey AI, MIT License). Open Legal Agent Bench is an **independent community-maintained fork** and is not affiliated with, sponsored by, or endorsed by Harvey AI or the official private LAB 2.0 leaderboard. See [LICENSE](LICENSE) and [tasks/lab2-samples/ATTRIBUTION.md](tasks/lab2-samples/ATTRIBUTION.md).
 
-Harvey LAB is an open-source project aimed at benchmarking LLM agents' abilities to perform legal work in realistic environments.
+## Why This Fork Exists
 
-LAB consists of two parts: a dataset of *tasks* containing agent instructions, documents, and rubrics as well as an *execution harness* for running and evaluating agents against those tasks.
+Upstream `harveyai/harvey-labs` is an invaluable open legal benchmark, but many community bugfixes, extraction repairs, and rubric audits remained unmerged alongside `v1.5.0`. This fork integrates sound, verified fixes while preserving full upstream commit authorship, keeping harness/grader changes strictly separated from dataset changes, and maintaining an audited `verified-v1` subset.
 
-LAB is an ongoing project and we expect to consistently add to and refine the task set and execution harness.
+- **`v0.1.0-harness`** — Harness, grader, extraction, security, and reporting repairs (zero edits under `tasks/`).
+- **`v0.2.0-verified`** — Primary-source-audited task/rubric fixes, the 2 public MIT-licensed LAB 2.0 sample tasks, and the `tasks/verified-v1.json` manifest (22 tasks across 17 practice areas).
 
-Read the announcement post: [Introducing Harvey's Legal Agent Benchmark](https://www.harvey.ai/blog/introducing-harveys-legal-agent-benchmark)
+## Key Harness & Grader Improvements (`v0.1.0-harness`)
 
-## Getting Started
+- **Word extraction fidelity:** Preserves leading `Title`, `Subtitle`, `Author`, `Date`, and `Abstract` paragraphs (including stacked repeats) and tracked changes missing `w:id`/`w:author` in both the scorer (`scoring.py`, PR #264) and the sandbox parser (`parse_doc.py`, Issue #258). Appends Word header, footer, and VML watermark text (PR #212).
+- **Security:** Blocks host-side grader symlink traversal escaping `output/` across all 5 discovery/read/preview sites (PR #247).
+- **Deliverable matching & provenance:** Reserves exact filename matches before fallback matching (PR #237), preserves nested output-relative POSIX paths (PR #88), records `deliverable_matches` provenance in `scores.json` (PR #211), and routes LLM deliverable matching through the configured `judge.adapter` with `remaining_files` enforcement (PR #116).
+- **Judge & adapter robustness:** Runs `Judge` through any `ModelAdapter` with thread-safe `JudgeUsage` (PR #263), reports `cached_input_tokens` across adapters (PR #262), accepts `provider/model` judge IDs and strips `additionalProperties` for Gemini schemas (PR #100 / Issue #104), fixes brace-in-string JSON parsing via `raw_decode` (PR #137 / Issue #136), and retries responses lacking a valid `pass`/`fail` verdict (PR #230).
+- **Harness & sandbox safety:** Counts only normalized task documents in `documents_read` (PR #221), rejects empty `old_string` in `edit` (PR #233), records Gemini/Mistral/OpenAI-compatible context overflows (PR #232), hardens `write` path/extension/chunk handling (PR #87), and supports `LAB_CONTAINER_RUNTIME=docker` alongside `podman` (PR #229).
+- **Reporting & sweep accuracy:** Validates judge identity and `n_grading_errors == 0` in `sweep --eval-only` (Issue #246), passes scoped comparisons and propagates failures (PR #214 / Issue #141), distinguishes unscored tasks (`—`) from measured `0.00` scores in `task_heatmap` (Issue #260), fixes global rubric Pareto y-axis (`criterion_pass_rate`, PR #89) and all-pass labels (PR #227), preserves sub-cent costs (PR #223) and unrounded ranking precision (PR #226), distinguishes custom dual-judge panels (PR #224), hides agreement bars for single-judge rows (PR #225), and excludes `output/`/`workspace/` from score discovery (PR #228).
 
-Start with the full walkthrough in **[docs/tutorial.md](docs/tutorial.md)** — it takes one realistic M&A data-room assignment end to end: setup, task inspection, agent run, scoring, report review, and comparison dashboards.
+> **Score Comparability:** Scores produced with `v0.1.0-harness` or later are **not directly comparable** to unpatched LAB 1.0 scores because extraction, symlink safety, deliverable matching, and verdict validation all changed. See [CHANGELOG.md](CHANGELOG.md) for every score-affecting entry.
 
-## Use As A Library
+## Task Corpus: `verified-v1` vs. Full Corpus & LAB 2.0 Samples
 
-The harness and grader ship as the `lab-core` Python package (import name
-`lab_core`), built as a wheel on every [release](https://github.com/harveyai/harvey-labs/releases):
+| Subset | Tasks | Status |
+| --- | ---: | --- |
+| **`tasks/verified-v1.json`** (`--verified`) | **22** across 17 practice areas | Audited against primary matter documents and governing legal authority, including the 2 MIT-licensed LAB 2.0 sample tasks. |
+| **Full `tasks/` corpus** | **2,012** across 28 top-level areas | Retained for backward compatibility; unaudited remainder is reviewed incrementally. |
+
+**LAB 2.0 Coverage (Transparent Scope):**
+- Included (MIT-licensed, converted to `lab-core` schema, all 121 documents XML- and extraction-verified):
+  - `lab2-samples/litigation-sample` — *Draft Witness Interview Outline* (67 matter docs, 68 criteria)
+  - `lab2-samples/transactional-sample` — *Draft Disclosure Schedules* (54 matter docs, 44 criteria)
+- **Not included (private to Harvey AI):** The remaining 98 LAB 2.0 tasks, lawyer-calibrated Generative Reward Models (GRMs) used for pairwise Elo scoring, and the Parallel Lookback snapshotted web-search tool.
+
+**Known Quarantined Upstream Task:**
+- `employment-labor/identify-issues-in-warn-act-notice` (Issue #255) is **excluded from `verified-v1.json`**: forensic git-history inspection confirmed its Greenbriar Healthcare documents never existed upstream and `documents/` commingles two unrelated manufacturing companies (with an empty Ridgeline headcount roster). See [HANDOFF.md](HANDOFF.md) for full details.
+
+## Quickstart
+
+### Prerequisites
+- Python 3.12 or 3.13 and [`uv`](https://docs.astral.sh/uv/)
+- `pandoc` 3.5+ (`brew install pandoc` on macOS, or `sudo sh lab_core/sandbox/install_pandoc.sh` on Linux)
+- `podman` (default) or Docker (`export LAB_CONTAINER_RUNTIME=docker`)
+
+### Setup & Explore Tasks
 
 ```bash
-uv add "lab-core @ https://github.com/harveyai/harvey-labs/releases/download/v1.5.0/lab_core-1.5.0-py3-none-any.whl"
+uv sync --locked
+
+# List the 22 primary-source-verified tasks (including LAB 2.0 samples)
+uv run --no-sync python -m lab_core.utils.list_tasks --verified
+
+# List only the 2 LAB 2.0 public sample tasks
+uv run --no-sync python -m lab_core.utils.list_tasks --area lab2-samples
+
+# Inspect a task's instructions, document count, and rubric summary
+uv run --no-sync python -m lab_core.utils.describe_task lab2-samples/litigation-sample
 ```
 
-Point it at a checkout of the tasks with `LAB_ROOT=/path/to/harvey-labs`; the
-`python -m lab_core.…` commands then work outside the repository. See [CONTRIBUTING.md](CONTRIBUTING.md#releasing-lab-core).
-
-Grading `.docx` output also needs the pandoc CLI, 3.5 or later, on `PATH`. On Linux, this
-runs the installer bundled in the wheel, the same one the sandbox image and CI use:
+### Run, Evaluate, Sweep, and Compare
 
 ```bash
-sudo sh "$(uv run python -c 'import lab_core, pathlib; print(pathlib.Path(lab_core.__file__).parent / "sandbox" / "install_pandoc.sh")')"
+# Run a single task (requires provider API key in environment or .env)
+uv run --no-sync python -m lab_core.harness.run \
+  --model anthropic/claude-haiku-4-5-20251001 \
+  --task lab2-samples/transactional-sample \
+  --max-turns 40
+
+# Score a completed run (single judge or dual-judge pair, bare or provider/model IDs)
+uv run --no-sync python -m lab_core.evaluation.run_eval \
+  --run-id <run-id> \
+  --task lab2-samples/transactional-sample \
+  --judges anthropic/claude-sonnet-4-6 openai/gpt-5.5
+
+# Preview or run a sweep over the verified-v1 subset
+uv run --no-sync python -m lab_core.utils.sweep --verified --models sonnet --dry-run
+
+# Generate a scoped comparison dashboard
+uv run --no-sync python -m lab_core.evaluation.compare --area lab2-samples
 ```
 
-## Additional Documentation
+### Verification Checks
 
-| Guide | Description |
-|---|---|
-| [Architecture](docs/architecture.md) | Task model, harness, tools, adapters, reports, and sweeps |
-| [Evaluation Methodology](docs/eval-strategies.md) | All-pass rubric scoring and LLM judge behavior |
-| [Contributing](CONTRIBUTING.md) | Add tasks, model adapters, evaluation improvements, and docs |
-
-## Citation
-
-If you use Harvey LAB in your research, please cite it as:
-
-```bibtex
-@misc{harveylab2026,
-  title  = {{Harvey LAB}: The Legal Agent Benchmark},
-  author = {{Harvey AI}},
-  year   = {2026},
-  url    = {https://github.com/harveyai/harvey-labs},
-  note   = {Announcement: \url{https://www.harvey.ai/blog/introducing-harveys-legal-agent-benchmark}}
-}
+```bash
+uv run --no-sync ruff check .
+uv run --no-sync ty check
+uv run --no-sync pytest tests/ -q
+uv build --wheel && uv run --no-sync python scripts/check_wheel.py dist/lab_core-*.whl
 ```
 
-In the paper, also name the [release](https://github.com/harveyai/harvey-labs/releases) (for example `v1.3.0`) or commit you evaluated. Scores from different releases are not always comparable, and [`CHANGELOG.md`](CHANGELOG.md) lists each change that moves scores.
+## Documentation
+
+- [docs/pr-triage.md](docs/pr-triage.md) — Triage table covering all 59 upstream open PRs (`MERGE`, `ADAPT`, `DEFER`, `SKIP`) and Phase 2 verification notes.
+- [CHANGELOG.md](CHANGELOG.md) — Score-impact changelog across `harness`, `grading`, `dataset`, `adapter`, and `reporting`.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Evidence-backed review bar, neutrality rules, Office document integrity checks, and test gates.
+- [HANDOFF.md](HANDOFF.md) — Release snapshot, tags, contributor credits, open-issue status, and publish checklist.
+- [docs/architecture.md](docs/architecture.md), [docs/eval-strategies.md](docs/eval-strategies.md), [docs/tutorial.md](docs/tutorial.md) — Core architecture and usage guides.

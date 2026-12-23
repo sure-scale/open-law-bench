@@ -1,6 +1,15 @@
 # Contributing
 
-Thanks for helping improve Harvey Labs. This guide covers the common contribution paths: adding benchmark tasks, adding model adapters, improving evaluation, and updating docs.
+Thanks for helping improve **Open Legal Agent Bench** (community fork of `harveyai/harvey-labs`, MIT License). Every change to tasks, rubrics, grading, or the harness is reviewed against a strict, evidence-backed neutrality bar.
+
+## Evidence-Backed Review Bar
+
+1. **Primary-source verification:** Every factual rubric or task edit must cite exact filenames, sections, pages, or cell coordinates inside the task's `documents/` directory. Never encode claims absent from the matter files.
+2. **Primary legal authority:** Statutory, regulatory, court-rule, and institutional-rule citations must be verified for exact subsection numbering, jurisdiction, and in-force status (e.g., flag withdrawn proposals such as `COM(2022) 496 final` rather than presenting them as enacted law).
+3. **Strict neutrality:** No rubric, task, system prompt, skill, or harness change may favor or penalize a specific model, vendor, or legal AI product. Custom agent architectures and task-specific workflows belong in external harnesses, not the baseline benchmark harness.
+4. **Office document integrity:** Edited or added `.docx`, `.xlsx`, and `.pptx` files must pass ZIP/XML validation (`zipfile.testzip() is None` and `xml.etree.ElementTree.fromstring` on every `.xml`/`.rels` entry), `.xlsx` formulas must carry accurate recalculated cached `<v>` values, and files must extract cleanly through both `lab_core.evaluation.scoring.read_file_as_text` and `lab_core.sandbox.parsers.parse_doc`. Never place `ATTRIBUTION.md`, notes, or scratch files inside a task's `documents/` directory.
+5. **Score-impact disclosure:** Add an entry at the top of `CHANGELOG.md` for any change affecting harness behavior, grading, extraction, adapters, or tasks under `tasks/`.
+6. **Clean history & authorship:** Keep harness/grader/reporting changes separate from `tasks/` changes. Preserve original contributor authorship and MIT license headers on incorporated upstream or community commits.
 
 ## Ways to Contribute
 
@@ -109,8 +118,8 @@ Do not add legacy `weight` fields. Criteria are equally weighted under the curre
 ## Validate A Task
 
 ```bash
-uv run python -m lab_core.utils.describe_task <practice-area>/<task-id>
-uv run python -m pytest tests/test_task_integrity.py
+uv run --no-sync python -m lab_core.utils.describe_task <practice-area>/<task-id>
+uv run --no-sync pytest tests/test_task_integrity.py tests/test_verified_manifest.py tests/test_source_office_xml.py
 ```
 
 Run a short model smoke test when practical:

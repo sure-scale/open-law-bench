@@ -13,7 +13,7 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: harveyai/lab-sandbox
+  IMAGE_NAME: ${{ github.repository_owner }}/lab-sandbox
 
 jobs:
   build-and-push:
