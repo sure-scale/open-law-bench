@@ -19,6 +19,7 @@ Usage:
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 from lab_core import paths
@@ -128,24 +129,81 @@ _EFFORT_ABBR = {
 }
 
 
+def _custom_model_pricing() -> dict[str, tuple[str, float, float]]:
+    """Parse optional `LAB_MODEL_PRICING` JSON overrides for custom/self-hosted models.
+
+    Accepted JSON values per key:
+      - `["Display Name", input_usd_per_1m, output_usd_per_1m]`
+      - `[input_usd_per_1m, output_usd_per_1m]` (uses key as display name)
+      - `{"name": "Display Name", "input": 0.2, "output": 0.6}`
+    """
+    raw = os.environ.get("LAB_MODEL_PRICING", "").strip()
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON in LAB_MODEL_PRICING: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise ValueError("LAB_MODEL_PRICING must be a JSON object mapping model IDs to pricing")
+
+    table: dict[str, tuple[str, float, float]] = {}
+    for key, spec in parsed.items():
+        if isinstance(spec, list) and len(spec) == 3:
+            table[str(key)] = (str(spec[0]), float(spec[1]), float(spec[2]))
+        elif isinstance(spec, list) and len(spec) == 2:
+            table[str(key)] = (str(key), float(spec[0]), float(spec[1]))
+        elif isinstance(spec, dict) and "input" in spec and "output" in spec:
+            table[str(key)] = (str(spec.get("name") or key), float(spec["input"]), float(spec["output"]))
+        else:
+            raise ValueError(f"Invalid LAB_MODEL_PRICING entry for {key!r}: {spec!r}")
+    return table
+
+
+def _allow_unknown_models_from_env() -> bool:
+    return os.environ.get("LAB_ALLOW_UNKNOWN_MODELS", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _model_info(model: str) -> tuple[str, float, float]:
-    model = model.rsplit("/", 1)[-1]
+    custom = _custom_model_pricing()
+    short = model.rsplit("/", 1)[-1]
+    for candidate in (model, short):
+        custom_match = max(
+            (
+                (key, info)
+                for key, info in custom.items()
+                if candidate == key or candidate.startswith(f"{key}-")
+            ),
+            key=lambda item: len(item[0]),
+            default=None,
+        )
+        if custom_match is not None:
+            return custom_match[1]
+
     match = max(
         (
             (key, info)
             for key, info in MODEL_INFO.items()
-            if model == key or model.startswith(f"{key}-")
+            if short == key or short.startswith(f"{key}-")
         ),
         key=lambda match: len(match[0]),
         default=None,
     )
     if match is None:
-        raise ValueError(f"No model metadata configured for {model!r}")
+        raise ValueError(
+            f"No model metadata configured for {short!r}. "
+            "Set LAB_MODEL_PRICING or pass --allow-unknown-models / LAB_ALLOW_UNKNOWN_MODELS=1 for custom models."
+        )
     return match[1]
 
 
-def _pretty_label(model: str, effort: str | None) -> str:
-    name, _, _ = _model_info(model)
+def _pretty_label(model: str, effort: str | None, *, allow_unknown: bool = False) -> str:
+    try:
+        name, _, _ = _model_info(model)
+    except ValueError:
+        if not allow_unknown:
+            raise
+        name = model.rsplit("/", 1)[-1]
     abbr = _EFFORT_ABBR.get(effort or "none")
     return f"{name} ({abbr})" if abbr else name
 
@@ -156,6 +214,21 @@ def _compute_cost(model: str, input_tokens: int, output_tokens: int) -> float:
         input_tokens / 1_000_000 * input_per_m
         + output_tokens / 1_000_000 * output_per_m
     )
+
+
+def _resolve_run_cost(
+    model: str,
+    input_tokens: int,
+    output_tokens: int,
+    *,
+    allow_unknown: bool,
+) -> tuple[float, bool]:
+    try:
+        return _compute_cost(model, input_tokens, output_tokens), True
+    except ValueError:
+        if not allow_unknown:
+            raise
+        return 0.0, False
 
 
 # ── Data Collection ───────────────────────────────────────────────────
@@ -210,12 +283,16 @@ def _comparison_scores(scores_path: Path) -> dict:
 def collect_runs(
     task_filter: str | None = None,
     area_filter: str | None = None,
+    *,
+    allow_unknown_models: bool | None = None,
 ) -> list[dict]:
     """Scan results/ for scored runs, optionally filtered by task or area.
 
     When multiple runs exist for the same model+task, takes the latest
     (by timestamp directory name).
     """
+    if allow_unknown_models is None:
+        allow_unknown_models = _allow_unknown_models_from_env()
     raw_runs = []
     results_dir = paths.results_dir()
     score_paths = []
@@ -243,9 +320,10 @@ def collect_runs(
         if area_filter and not task.startswith(area_filter + "/"):
             continue
 
-        model_id = config["model"].split("/")[-1]
+        full_model = config["model"]
+        model_id = full_model.split("/")[-1]
         effort = config.get("reasoning_effort") or "none"
-        pretty_label = _pretty_label(model=model_id, effort=effort)
+        pretty_label = _pretty_label(model=full_model, effort=effort, allow_unknown=allow_unknown_models)
         profile = comparison["judge_profile"]
         if profile == "lab-standard-dual-v1":
             pretty_label += " [dual]"
@@ -255,6 +333,12 @@ def collect_runs(
         cost_data = scores.get("cost", {})
         input_tokens = cost_data.get("input_tokens", 0)
         output_tokens = cost_data.get("output_tokens", 0)
+        cost, cost_known = _resolve_run_cost(
+            full_model,
+            input_tokens,
+            output_tokens,
+            allow_unknown=allow_unknown_models,
+        )
 
         criteria = scores.get("criteria_results", [])
 
@@ -277,7 +361,8 @@ def collect_runs(
             "output_tokens": output_tokens,
             "total_tokens": input_tokens + output_tokens,
             "wall_clock": cost_data.get("wall_clock_seconds", 0),
-            "cost": _compute_cost(model_id, input_tokens, output_tokens),
+            "cost": cost,
+            "cost_known": cost_known,
             "criteria_results": criteria,
             "timestamp": run_dir.name,
         })
@@ -320,6 +405,7 @@ def _aggregate_across_tasks(
                 "total_tokens": 0,
                 "total_wall_clock": 0,
                 "total_cost": 0,
+                "cost_known": True,
                 "total_doc_coverage": 0,
                 "total_doc_total": 0,
                 "criterion_pass_fraction_sum": 0.0,
@@ -334,6 +420,7 @@ def _aggregate_across_tasks(
         entry["total_tokens"] += r["total_tokens"]
         entry["total_wall_clock"] += r["wall_clock"]
         entry["total_cost"] += r["cost"]
+        entry["cost_known"] = bool(entry["cost_known"] and r.get("cost_known", True))
         entry["total_doc_coverage"] += r["doc_coverage"]
         entry["total_doc_total"] += r["doc_total"]
         entry["criterion_pass_fraction_sum"] += r["criterion_pass_fraction"]
@@ -399,6 +486,7 @@ def _aggregate_across_tasks(
             "total_tokens": entry["total_tokens"],
             "wall_clock": entry["total_wall_clock"],
             "cost": entry["total_cost"],
+            "cost_known": entry["cost_known"],
             "doc_coverage": entry["total_doc_coverage"],
             "doc_total": entry["total_doc_total"],
             "task_scores": task_scores,
@@ -440,9 +528,10 @@ def compare_task(task: str, save_images: bool = False) -> Path | None:
     )
 
     # Pareto: score vs cost
-    if any(r["cost"] > 0 for r in sorted_runs):
+    cost_runs = [r for r in sorted_runs if r.get("cost_known", True)]
+    if any(r["cost"] > 0 for r in cost_runs):
         figs["pareto_cost"] = charts.pareto_scatter(
-            runs=sorted_runs,
+            runs=cost_runs,
             x_field="cost",
             x_label="Cost (USD)",
             title=f"Quality vs Cost: {task_slug}",
@@ -526,9 +615,10 @@ def compare_area(area: str, save_images: bool = False) -> Path | None:
             )
 
     # Pareto: score vs cost
-    if any(a["cost"] > 0 for a in aggregated):
+    cost_aggregated = [a for a in aggregated if a.get("cost_known", True)]
+    if any(a["cost"] > 0 for a in cost_aggregated):
         figs["pareto_cost"] = charts.pareto_scatter(
-            runs=aggregated,
+            runs=cost_aggregated,
             x_field="cost",
             x_label="Total Cost (USD)",
             title=f"Quality vs Cost: {area}",
@@ -651,9 +741,10 @@ def _compare_multi_task(
     )
 
     # Pareto plots — rubric score (mean pass rate across criteria)
-    if any(a["cost"] > 0 for a in aggregated):
+    cost_aggregated = [a for a in aggregated if a.get("cost_known", True)]
+    if any(a["cost"] > 0 for a in cost_aggregated):
         figs["pareto_cost"] = charts.pareto_scatter(
-            runs=aggregated,
+            runs=cost_aggregated,
             x_field="cost",
             x_label="Total Cost (USD; cheaper →)",
             title=f"Rubric score vs. cost ({pareto_scope_label})",
@@ -675,9 +766,9 @@ def _compare_multi_task(
 
     # Pareto plots — all-pass rate (legal-production metric)
     all_pass_label = "All-pass rate (mean across judges per task)"
-    if any(a["cost"] > 0 for a in aggregated):
+    if any(a["cost"] > 0 for a in cost_aggregated):
         figs["pareto_allpass_cost"] = charts.pareto_scatter(
-            runs=aggregated,
+            runs=cost_aggregated,
             x_field="cost",
             x_label="Total Cost (USD; cheaper →)",
             title=f"All-pass completion vs. cost ({pareto_scope_label})",
@@ -819,7 +910,14 @@ def main():
     scope.add_argument("--verified", action="store_true", help="Compare all models across the audited tasks/verified-v1.json subset")
     scope.add_argument("--all", action="store_true", help="Compare all models across all tasks")
     parser.add_argument("--save-images", action="store_true", help="Save charts as PNG files")
+    parser.add_argument(
+        "--allow-unknown-models",
+        action="store_true",
+        help="Allow custom/unpriced models without MODEL_INFO entries (shows '—' for cost and omits from cost-Pareto plots)",
+    )
     args = parser.parse_args()
+    if args.allow_unknown_models:
+        os.environ["LAB_ALLOW_UNKNOWN_MODELS"] = "1"
 
     output = None
     if args.task:

@@ -1,0 +1,14 @@
+{
+  "manifest_version": "1.0",
+  "subset_id": "quarantined-v1",
+  "updated_at": "2026-12-23",
+  "description": "Tasks whose source documents and rubric are provably irreconcilable, so no agent output can be graded fairly. Multi-task sweeps (--task all, practice areas, workflows) skip these unless --include-quarantined is passed; naming a quarantined task directly still runs it with a warning. A task leaves this list only after its documents and rubric are reconciled against primary evidence.",
+  "tasks": [
+    {
+      "id": "employment-labor/identify-issues-in-warn-act-notice",
+      "issue": "harveyai/harvey-labs#255",
+      "reason": "The 49-criterion rubric grades a Greenbriar Healthcare WARN Act scenario, but documents/ contains no Greenbriar files: it holds 17 manufacturing files for two unrelated companies (8 Greenleaf, 9 Ridgeline), and sandusky-headcount-roster.xlsx has 0 employee rows.",
+      "evidence": "Git history: 813305193 (initial commit) added the 17 manufacturing files with a 29-criterion rubric; 01983e975 (PR #63) deleted all 17 files and rewrote task.json to the Greenbriar rubric; 1e3d441aa (PR #67) re-added the byte-identical 17 manufacturing files. Greenbriar source documents never existed in the repository."
+    }
+  ]
+}

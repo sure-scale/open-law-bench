@@ -416,3 +416,37 @@ def test_comparison_scopes_verified_returns_single_verified_flag():
         "verified",
         ["tax/draft-tax-court-petition", "lab2-samples/litigation-sample"],
     ) == [["--verified"]]
+
+
+@pytest.mark.parametrize(("spec", "expected"), [
+    ("openrouter/qwen/qwen3-235b-a22b:high", {"model": "openrouter/qwen/qwen3-235b-a22b", "reasoning": "high"}),
+    ("chat-completions/Qwen/Qwen3-32B", {"model": "chat-completions/Qwen/Qwen3-32B", "reasoning": None}),
+    ("chat-completions/qwen3:32b", {"model": "chat-completions/qwen3:32b", "reasoning": None}),
+    ("chat-completions/qwen3:32b:XHIGH", {"model": "chat-completions/qwen3:32b", "reasoning": "xhigh"}),
+    ("together/meta/llama:none", {"model": "together/meta/llama", "reasoning": None}),
+])
+def test_parse_custom_model_spec(spec, expected):
+    import lab_core.utils.sweep as sweep
+
+    assert sweep.parse_custom_model_spec(spec) == expected
+
+
+def test_custom_model_config_id_has_no_colon():
+    import lab_core.utils.sweep as sweep
+
+    entry = sweep.parse_custom_model_spec("chat-completions/qwen3:32b:high")
+    assert ":" not in sweep.make_config_id(entry, "area/task")
+
+
+def test_custom_model_dry_run_sweeps_only_custom_entries(tmp_path):
+    _write_task(tmp_path, "area/task")
+    repo = Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        [sys.executable, "-m", "lab_core.utils.sweep", "--task", "area/task",
+         "--custom-model", "chat-completions/Qwen/Qwen3-32B:low", "--dry-run"],
+        cwd=repo, env=reporting_env(tmp_path),
+        capture_output=True, text=True, encoding="utf-8", timeout=120,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Models: chat-completions/Qwen/Qwen3-32B" in result.stdout
+    assert "1 models × 1 tasks" in result.stdout

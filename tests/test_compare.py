@@ -610,3 +610,54 @@ def test_compare_verified_returns_none_when_no_matching_runs(tmp_path, monkeypat
 
     assert compare.compare_verified() is None
     assert "No scored runs found for verified-v1" in capsys.readouterr().out
+
+
+def _write_custom_run(root: Path, task: str, model: str) -> None:
+    run_dir = root / task / "custom" / "20260101-120000"
+    run_dir.mkdir(parents=True)
+    (run_dir / "config.json").write_text(json.dumps({"model": model}))
+    (run_dir / "scores.json").write_text(json.dumps({
+        "task": task,
+        "run_id": str(run_dir.relative_to(root)),
+        "criteria_results": [{"id": "c1", "verdict": "pass"}],
+        "cost": {"input_tokens": 2_000_000, "output_tokens": 1_000_000},
+    }))
+
+
+def test_unknown_custom_model_is_rejected_unless_allowed(tmp_path, monkeypatch):
+    from lab_core.evaluation import compare
+
+    monkeypatch.delenv("LAB_MODEL_PRICING", raising=False)
+    monkeypatch.delenv("LAB_ALLOW_UNKNOWN_MODELS", raising=False)
+    monkeypatch.setattr(compare.paths, "results_dir", lambda: tmp_path)
+    _write_custom_run(tmp_path, "area/task", "chat-completions/Qwen/Qwen3-32B")
+
+    with pytest.raises(ValueError, match="No model metadata configured"):
+        compare.collect_runs()
+
+    [row] = compare.collect_runs(allow_unknown_models=True)
+    assert row["pretty_label"] == "Qwen3-32B"
+    assert row["cost"] == 0.0 and row["cost_known"] is False
+    [agg] = compare._aggregate_across_tasks([row], ["area/task"])
+    assert agg["cost_known"] is False
+
+
+def test_lab_model_pricing_env_prices_custom_models(tmp_path, monkeypatch):
+    from lab_core.evaluation import compare
+
+    monkeypatch.setenv("LAB_MODEL_PRICING", json.dumps({"Qwen3-32B": ["Qwen3 32B (local)", 0.5, 1.5]}))
+    monkeypatch.setattr(compare.paths, "results_dir", lambda: tmp_path)
+    _write_custom_run(tmp_path, "area/task", "chat-completions/Qwen/Qwen3-32B")
+
+    [row] = compare.collect_runs()
+    assert row["pretty_label"] == "Qwen3 32B (local)"
+    assert row["cost"] == pytest.approx(2 * 0.5 + 1 * 1.5)
+    assert row["cost_known"] is True
+
+
+def test_invalid_lab_model_pricing_raises(monkeypatch):
+    from lab_core.evaluation import compare
+
+    monkeypatch.setenv("LAB_MODEL_PRICING", "{not json")
+    with pytest.raises(ValueError, match="LAB_MODEL_PRICING"):
+        compare._model_info("anything")

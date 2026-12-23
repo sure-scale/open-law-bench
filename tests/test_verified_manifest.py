@@ -81,3 +81,41 @@ def test_verified_manifest_office_documents_have_valid_xml():
                             ET.fromstring(archive.read(member))
                         except ET.ParseError as exc:
                             raise AssertionError(f"{path}: {member}: {exc}") from exc
+
+
+QUARANTINE_PATH = TASKS_DIR / "quarantined-v1.json"
+
+
+def test_quarantine_manifest_entries_exist_have_evidence_and_do_not_overlap_verified():
+    manifest = json.loads(QUARANTINE_PATH.read_text(encoding="utf-8"))
+    assert manifest["subset_id"] == "quarantined-v1"
+    verified = {e["id"] for e in _load_manifest()["tasks"]}
+    ids = [e["id"] for e in manifest["tasks"]]
+    assert ids == sorted(set(ids))
+    assert "employment-labor/identify-issues-in-warn-act-notice" in ids
+    for entry in manifest["tasks"]:
+        assert (TASKS_DIR / entry["id"] / "task.json").is_file(), entry["id"]
+        assert entry["issue"].strip() and entry["reason"].strip() and entry["evidence"].strip()
+        assert entry["id"] not in verified, f"{entry['id']} is both verified and quarantined"
+
+
+def test_sweep_skips_quarantined_tasks_in_multi_task_selections_only(capsys):
+    from lab_core.utils.sweep import apply_quarantine, discover_tasks
+
+    warn = "employment-labor/identify-issues-in-warn-act-notice"
+    area = discover_tasks("employment-labor")
+    assert warn in area
+    assert warn not in apply_quarantine(area, "employment-labor")
+    assert "SKIP quarantined task" in capsys.readouterr().out
+    assert warn in apply_quarantine(area, "employment-labor", include_quarantined=True)
+    # Naming the task directly still runs it, with a warning.
+    assert apply_quarantine([warn], warn) == [warn]
+    assert apply_quarantine([warn], "identify-issues-in-warn-act-notice") == [warn]
+    assert "WARNING: running quarantined task" in capsys.readouterr().err
+
+
+def test_list_tasks_flags_quarantined_tasks():
+    from lab_core.utils.list_tasks import discover_tasks
+
+    flagged = {t["id"] for t in discover_tasks() if t["quarantined"]}
+    assert flagged == {e["id"] for e in json.loads(QUARANTINE_PATH.read_text(encoding="utf-8"))["tasks"]}

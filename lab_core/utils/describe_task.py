@@ -14,6 +14,7 @@ import textwrap
 from pathlib import Path
 
 from lab_core import paths
+from lab_core.utils.manifests import quarantined_tasks
 from lab_core.utils.stdio import force_utf8_stdio
 
 
@@ -138,6 +139,9 @@ def main():
     print(f"Task: {title}")
     print(f"Task ID: {task_id}")
     print(f"Practice Area: {area}")
+    quarantine = quarantined_tasks().get(task_id)
+    if quarantine:
+        print(f"QUARANTINED ({quarantine.get('issue', 'see tasks/quarantined-v1.json')}): {quarantine.get('reason', '')}")
     if config.get("work_type"):
         print(f"Work Type: {config['work_type']}")
     deliverables = config.get("deliverables", {})

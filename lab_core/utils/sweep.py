@@ -26,6 +26,7 @@ from pathlib import Path
 from lab_core import paths
 from lab_core.evaluation.run_eval import JUDGE_MODELS, resolve_judge_models
 from lab_core.harness.run import load_task
+from lab_core.utils.manifests import quarantined_tasks, verified_task_ids
 from lab_core.utils.stdio import force_utf8_stdio
 
 PYTHON = sys.executable
@@ -198,6 +199,29 @@ def discover_tasks(task_arg: str) -> list[str]:
     raise ValueError(f"No task found: {task_arg}")
 
 
+def apply_quarantine(tasks: list[str], task_arg: str, *, include_quarantined: bool = False) -> list[str]:
+    """Drop tasks listed in tasks/quarantined-v1.json from multi-task selections.
+
+    A quarantined task named directly (by full ID or unique slug) still runs, with a
+    warning, because the user asked for exactly that task.
+    """
+    quarantined = quarantined_tasks()
+    hits = [t for t in tasks if t in quarantined]
+    if not hits:
+        return tasks
+    explicit = len(tasks) == 1 and task_arg in (tasks[0], tasks[0].rsplit("/", 1)[-1])
+    for task in hits:
+        entry = quarantined[task]
+        detail = f"{entry.get('issue', '')}: {entry.get('reason', '')}".strip(": ")
+        if include_quarantined or explicit:
+            print(f"  WARNING: running quarantined task {task} ({detail})", file=sys.stderr)
+        else:
+            print(f"  SKIP quarantined task {task} ({detail}); pass --include-quarantined to run it")
+    if include_quarantined or explicit:
+        return tasks
+    return [t for t in tasks if t not in quarantined]
+
+
 # ── Model Matrix ──────────────────────────────────────────────────────
 
 SWEEP_MATRIX = [
@@ -267,10 +291,35 @@ SWEEP_MATRIX = [
 ]
 
 
+_CUSTOM_EFFORT_LEVELS = frozenset({"none", "disabled", "minimal", "low", "medium", "high", "xhigh", "max"})
+
+
+def parse_custom_model_spec(spec: str) -> dict:
+    """Parse `--custom-model MODEL[:EFFORT]` into a sweep matrix entry.
+
+    Only splits a trailing `:<token>` when `<token>` is a recognized reasoning
+    effort level (`none`, `disabled`, `minimal`, `low`, `medium`, `high`,
+    `xhigh`, `max`), so model tags with colons such as
+    `chat-completions/qwen3:32b` or `chat-completions/qwen3:32b:high` parse
+    unambiguously.
+    """
+    cleaned = spec.strip()
+    if not cleaned:
+        raise ValueError("--custom-model cannot be empty")
+    reasoning: str | None = None
+    if ":" in cleaned:
+        base, suffix = cleaned.rsplit(":", 1)
+        if base and suffix.lower() in _CUSTOM_EFFORT_LEVELS:
+            cleaned = base
+            eff = suffix.lower()
+            reasoning = None if eff in ("none", "disabled") else eff
+    return {"model": cleaned, "reasoning": reasoning}
+
+
 def _model_short(entry: dict) -> str:
     """Short model identifier for directory naming."""
     # Last path segment keeps resource-path IDs flat; bare names are unaffected.
-    model_short = entry["model"].rsplit("/", 1)[-1].replace(".", "").replace("-", "")
+    model_short = entry["model"].rsplit("/", 1)[-1].replace(".", "").replace("-", "").replace(":", "")
     model_short = model_short.replace("claude", "").replace("gemini", "gem")
     model_short = model_short.replace("preview", "")
     if len(model_short) > 20:
@@ -613,13 +662,24 @@ def comparison_scopes(task_arg: str, tasks: list[str]) -> list[list[str]]:
     return [["--task", task] for task in tasks]
 
 
-def generate_report(config_ids, output_path, dry_run, *, scopes: list[list[str]]) -> bool:
+def generate_report(
+    config_ids,
+    output_path,
+    dry_run,
+    *,
+    scopes: list[list[str]],
+    allow_unknown_models: bool = False,
+) -> bool:
     """Generate per-run reports and return whether every comparison succeeded."""
     if dry_run:
         print("  DRY RUN: would generate per-run reports")
         for scope in scopes:
             print(f"  DRY RUN: would compare {' '.join(scope)}")
         return True
+
+    child_env = _child_env()
+    if allow_unknown_models:
+        child_env["LAB_ALLOW_UNKNOWN_MODELS"] = "1"
 
     # Per-run reports
     for config_id in config_ids:
@@ -629,7 +689,7 @@ def generate_report(config_ids, output_path, dry_run, *, scopes: list[list[str]]
             for filename in ("scores_dual.json", "scores.json")
         ):
             cmd = [PYTHON, "-m", "lab_core.evaluation.report", "--run-id", run_id]
-            subprocess.run(cmd, cwd=str(paths.root()), env=_child_env(), capture_output=True)
+            subprocess.run(cmd, cwd=str(paths.root()), env=child_env, capture_output=True)
 
     # Attempt every comparison so a failed scenario does not hide other results.
     succeeded = True
@@ -637,7 +697,7 @@ def generate_report(config_ids, output_path, dry_run, *, scopes: list[list[str]]
         cmd = [PYTHON, "-m", "lab_core.evaluation.compare", *scope]
         try:
             result = subprocess.run(
-                cmd, cwd=str(paths.root()), env=_child_env(), capture_output=True,
+                cmd, cwd=str(paths.root()), env=child_env, capture_output=True,
                 text=True, encoding="utf-8", errors="replace",
             )
             if result.stdout:
@@ -742,11 +802,23 @@ def main():
     parser = argparse.ArgumentParser(description="Run model sweep")
     parser.add_argument("--models", nargs="*", default=None,
                         help="Filter by keyword (e.g., opus sonnet gpt gemini grok xai)")
+    parser.add_argument(
+        "--custom-model",
+        action="append",
+        default=None,
+        metavar="MODEL[:EFFORT]",
+        help=(
+            "Sweep an arbitrary provider/model[:reasoning] (repeatable), e.g. "
+            "openrouter/qwen/qwen3-235b-a22b:high or chat-completions/Qwen/Qwen3-32B"
+        ),
+    )
     parser.add_argument("--reasoning", default=None,
                         help="Filter by reasoning level (e.g., low, medium, high)")
     parser.add_argument("--task", default=None, help="Task ID, workflow, practice area, or 'all'")
     parser.add_argument("--verified", action="store_true",
                         help="Run only tasks listed in tasks/verified-v1.json")
+    parser.add_argument("--include-quarantined", action="store_true",
+                        help="Include tasks listed in tasks/quarantined-v1.json in multi-task selections")
     parser.add_argument("--max-turns", type=int, default=200)
     judge_group = parser.add_mutually_exclusive_group()
     judge_group.add_argument(
@@ -779,7 +851,18 @@ def main():
         except ValueError as exc:
             parser.error(str(exc))
 
-    entries = [e for e in SWEEP_MATRIX if matches_filter(e, args.models or [])]
+    custom_entries: list[dict] = []
+    if args.custom_model:
+        try:
+            custom_entries = [parse_custom_model_spec(spec) for spec in args.custom_model]
+        except ValueError as exc:
+            parser.error(str(exc))
+
+    if custom_entries and args.models is None:
+        entries = list(custom_entries)
+    else:
+        entries = [e for e in SWEEP_MATRIX if matches_filter(e, args.models or [])]
+        entries.extend(custom_entries)
     if args.reasoning:
         entries = [e for e in entries if e.get("reasoning") == args.reasoning]
     if not entries:
@@ -792,12 +875,14 @@ def main():
     if not args.verified and not args.task:
         parser.error("one of --task or --verified is required")
     if args.verified:
-        manifest_path = paths.tasks_dir() / "verified-v1.json"
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        tasks = [entry["id"] for entry in manifest["tasks"]]
+        tasks = verified_task_ids()
         args.task = "verified"
     else:
         tasks = discover_tasks(args.task)
+    tasks = apply_quarantine(tasks, args.task, include_quarantined=args.include_quarantined)
+    if not tasks:
+        print("No runnable tasks remain after excluding quarantined tasks (use --include-quarantined).")
+        sys.exit(1)
     print(f"Tasks: {tasks}")
 
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -856,6 +941,7 @@ def main():
     reports_ok = generate_report(
         all_config_ids, args.output, args.dry_run,
         scopes=comparison_scopes(args.task, tasks),
+        allow_unknown_models=bool(custom_entries),
     )
     print()
 

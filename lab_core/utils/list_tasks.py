@@ -12,6 +12,7 @@ import argparse
 import json
 
 from lab_core import paths
+from lab_core.utils.manifests import quarantined_tasks, verified_task_ids
 from lab_core.utils.stdio import force_utf8_stdio
 
 
@@ -19,6 +20,7 @@ def discover_tasks() -> list[dict]:
     """Scan tasks/**/task.json and return task metadata."""
     tasks = []
     tasks_root = paths.tasks_dir()
+    quarantined = quarantined_tasks()
     for task_json in sorted(tasks_root.rglob("task.json")):
         task_dir = task_json.parent
         rel = task_dir.relative_to(tasks_root)
@@ -45,6 +47,7 @@ def discover_tasks() -> list[dict]:
             "work_type": data.get("work_type", ""),
             "criteria": len(data.get("criteria", [])),
             "documents": doc_count,
+            "quarantined": rel.as_posix() in quarantined,
         })
 
     return tasks
@@ -86,7 +89,7 @@ def print_table(tasks: list[dict]) -> None:
             f"{t['work_type']:<{col_type}}  "
             f"{t['documents']:>4}  "
             f"{t['criteria']:>8}  "
-            f"{t['title']}"
+            f"{'[QUARANTINED] ' if t.get('quarantined') else ''}{t['title']}"
         )
 
     areas = {t["area"] for t in tasks}
@@ -112,15 +115,20 @@ def main():
         action="store_true",
         help="List only tasks in tasks/verified-v1.json",
     )
+    parser.add_argument(
+        "--exclude-quarantined",
+        action="store_true",
+        help="Hide tasks listed in tasks/quarantined-v1.json",
+    )
     args = parser.parse_args()
 
     tasks = discover_tasks()
 
     if args.verified:
-        manifest_path = paths.tasks_dir() / "verified-v1.json"
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        verified_ids = {entry["id"] for entry in manifest["tasks"]}
+        verified_ids = set(verified_task_ids())
         tasks = [t for t in tasks if t["id"] in verified_ids]
+    if args.exclude_quarantined:
+        tasks = [t for t in tasks if not t["quarantined"]]
     if args.area:
         tasks = [t for t in tasks if args.area in t["area"]]
     if args.work_type:
