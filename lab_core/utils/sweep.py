@@ -503,11 +503,13 @@ def run_agents_parallel_all(all_runs, max_turns, parallel, dry_run):
 # ── Phase 2: Evaluation ──────────────────────────────────────────────
 
 
-def _scores_match_request(scores_path: Path, judges: tuple[str, ...] | None) -> bool:
+def _scores_match_request(
+    scores_path: Path, judges: tuple[str, ...] | None, tiebreaker: str | None = None,
+) -> bool:
     """True if an existing scores file is complete and matches the requested judge(s).
 
     Legacy files without judge identity fields continue to skip so older runs are
-    not unexpectedly regraded.
+    not unexpectedly regraded. A requested tie-breaker must be recorded in the file.
     """
     try:
         data = json.loads(scores_path.read_text(encoding="utf-8"))
@@ -517,6 +519,14 @@ def _scores_match_request(scores_path: Path, judges: tuple[str, ...] | None) -> 
         return False
     if data.get("n_grading_errors", 0):
         return False
+    if tiebreaker is not None:
+        tb = data.get("tiebreaker")
+        if (
+            not isinstance(tb, dict)
+            or tb.get("model") != tiebreaker
+            or tb.get("majority_n_grading_errors", 0)
+        ):
+            return False
 
     if judges is not None and len(judges) == 1:
         recorded_model = data.get("judge_model")
@@ -533,7 +543,8 @@ def _scores_match_request(scores_path: Path, judges: tuple[str, ...] | None) -> 
 
 def _run_eval_worker(args_tuple):
     """Worker function for parallel evaluation."""
-    config_id, task, judges = args_tuple
+    config_id, task, judges, *extra = args_tuple
+    tiebreaker = extra[0] if extra else None
 
     # Find the latest completed run for this config
     run_id = find_latest_run(config_id)
@@ -546,7 +557,7 @@ def _run_eval_worker(args_tuple):
         else "scores_dual.json"
     )
     scores_path = paths.results_dir() / run_id / scores_filename
-    if scores_path.exists() and _scores_match_request(scores_path, judges):
+    if scores_path.exists() and _scores_match_request(scores_path, judges, tiebreaker):
         return run_id, "skip", 0
 
     metrics_path = paths.results_dir() / run_id / "metrics.json"
@@ -561,6 +572,8 @@ def _run_eval_worker(args_tuple):
     ]
     if judges is not None:
         cmd.extend(["--judges", *judges])
+    if tiebreaker is not None:
+        cmd.extend(["--tiebreaker", tiebreaker])
 
     start = time.time()
     try:
@@ -615,7 +628,7 @@ def run_evals_parallel(run_ids, task, judges, parallel, dry_run):
 def run_evals_parallel_all(all_work, parallel, dry_run):
     """Run all evals across all tasks in a single pool."""
     if dry_run:
-        for config_id, task_name, _ in all_work:
+        for config_id, task_name, *_ in all_work:
             print(f"  eval {config_id}")
         return
 
@@ -837,6 +850,8 @@ def main():
     )
     parser.add_argument("--parallel", type=int, default=4,
                         help="Max parallel agent runs (default: 4)")
+    parser.add_argument("--tiebreaker", metavar="MODEL", default=None,
+                        help="Dual-judge only: third judge grades only disputed criteria (2-of-3 majority)")
     parser.add_argument("--eval-only", action="store_true")
     parser.add_argument("--report-only", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
@@ -850,6 +865,12 @@ def main():
             args.judges = resolve_judge_models(args.judges, args.judge_model)
         except ValueError as exc:
             parser.error(str(exc))
+    if args.tiebreaker:
+        panel = args.judges if args.judges is not None else JUDGE_MODELS
+        if len(panel) != 2:
+            parser.error("--tiebreaker requires two judges")
+        if args.tiebreaker in panel:
+            parser.error("--tiebreaker must differ from both judges")
 
     custom_entries: list[dict] = []
     if args.custom_model:
@@ -929,7 +950,7 @@ def main():
         print("=" * 60)
         print("PHASE 2: EVALUATION")
         print("=" * 60)
-        all_eval_work = [(cid, t, args.judges) for _, cid, _, t in all_runs]
+        all_eval_work = [(cid, t, args.judges, args.tiebreaker) for _, cid, _, t in all_runs]
         run_evals_parallel_all(all_eval_work, args.parallel, args.dry_run)
         print()
 

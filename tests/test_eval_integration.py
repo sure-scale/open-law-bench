@@ -355,6 +355,210 @@ class TestEvaluateRunDual:
         assert "Reasoning from claude-sonnet-4-6" in html
         assert "Reasoning from gpt-5.5" in html
 
+    def test_tiebreaker_grades_only_disputed_criteria(
+        self,
+        setup,
+        monkeypatch,
+        capsys,
+    ):
+        import lab_core.evaluation.run_eval as re
+        from lab_core.evaluation.judge import JudgeUsage
+
+        tiebreaker_calls: list[str] = []
+
+        class FakeJudge:
+            def __init__(self, model):
+                self.model = model
+                self.usage = JudgeUsage()
+
+            def evaluate_from_file(self, prompt_name, variables):
+                criterion_number = int(variables["criterion_title"].split()[-1])
+                if self.model == "claude-sonnet-4-6":
+                    verdict = "pass"
+                elif self.model == "gpt-5.5":
+                    verdict = "fail" if criterion_number in (3, 4) else "pass"
+                else:
+                    tiebreaker_calls.append(variables["criterion_title"])
+                    self.usage.input_tokens += 100
+                    self.usage.output_tokens += 20
+                    verdict = "pass" if criterion_number == 3 else "fail"
+                return {"verdict": verdict, "reasoning": f"{self.model}: {verdict}"}
+
+        monkeypatch.setattr(re, "Judge", FakeJudge)
+
+        aggregate = re.evaluate_run_dual(
+            "test-run",
+            "test-practice/test-task",
+            tiebreaker_model="gemini-3.1-pro-preview",
+        )
+
+        assert sorted(tiebreaker_calls) == ["Criterion 3", "Criterion 4"]
+        # Existing dual fields remain unchanged for comparability.
+        assert aggregate["dual_criterion_pass"] == pytest.approx(0.75)
+        assert aggregate["dual_all_pass_rate"] == pytest.approx(0.5)
+        assert aggregate["all_pass"] is False
+
+        tb = aggregate["tiebreaker"]
+        assert tb == {
+            "model": "gemini-3.1-pro-preview",
+            "n_disputed": 2,
+            "disputed_verdicts": {"C-03": "pass", "C-04": "fail"},
+            "majority_n_passed": 3,
+            "majority_n_criteria": 4,
+            "majority_n_grading_errors": 0,
+            "majority_all_pass": False,
+            "usage": {"input_tokens": 200, "output_tokens": 40},
+        }
+        persisted = json.loads((setup / "test-run" / "scores_dual.json").read_text(encoding="utf-8"))
+        assert persisted["tiebreaker"] == tb
+
+        re._print_dual_summary(aggregate)
+        out = capsys.readouterr().out
+        tiebreaker_line = next(line for line in out.splitlines() if "Tie-breaker (" in line)
+        assert "Tie-breaker (gemini-3.1-pro-preview): 2 disputed criteria; majority 3/4" in tiebreaker_line
+        assert "ALL-PASS" not in tiebreaker_line
+
+    def test_tiebreaker_majority_all_pass_does_not_alter_dual_all_pass(
+        self,
+        setup,
+        monkeypatch,
+        capsys,
+    ):
+        import lab_core.evaluation.run_eval as re
+
+        class FakeJudge:
+            def __init__(self, model):
+                self.model = model
+
+            def evaluate_from_file(self, prompt_name, variables):
+                criterion_number = int(variables["criterion_title"].split()[-1])
+                verdict = "fail" if self.model == "gpt-5.5" and criterion_number == 4 else "pass"
+                return {"verdict": verdict, "reasoning": verdict}
+
+        monkeypatch.setattr(re, "Judge", FakeJudge)
+
+        aggregate = re.evaluate_run_dual(
+            "test-run",
+            "test-practice/test-task",
+            tiebreaker_model="gemini-3.1-pro-preview",
+        )
+
+        assert aggregate["dual_all_pass_rate"] == pytest.approx(0.5)
+        assert aggregate["all_pass"] is False
+        assert aggregate["tiebreaker"]["majority_n_passed"] == 4
+        assert aggregate["tiebreaker"]["majority_all_pass"] is True
+
+        re._print_dual_summary(aggregate)
+        tiebreaker_line = next(
+            line for line in capsys.readouterr().out.splitlines() if "Tie-breaker (" in line
+        )
+        assert "majority 4/4  ALL-PASS" in tiebreaker_line
+
+    def test_tiebreaker_skips_third_judge_when_panel_agrees(
+        self,
+        setup,
+        monkeypatch,
+    ):
+        import lab_core.evaluation.run_eval as re
+
+        instantiated: list[str] = []
+
+        class AgreeingJudge:
+            def __init__(self, model):
+                instantiated.append(model)
+                self.model = model
+
+            def evaluate_from_file(self, prompt_name, variables):
+                criterion_number = int(variables["criterion_title"].split()[-1])
+                verdict = "fail" if criterion_number == 4 else "pass"
+                return {"verdict": verdict, "reasoning": verdict}
+
+        monkeypatch.setattr(re, "Judge", AgreeingJudge)
+
+        aggregate = re.evaluate_run_dual(
+            "test-run",
+            "test-practice/test-task",
+            tiebreaker_model="gemini-3.1-pro-preview",
+        )
+
+        assert instantiated == ["claude-sonnet-4-6", "gpt-5.5"]
+        assert aggregate["tiebreaker"] == {
+            "model": "gemini-3.1-pro-preview",
+            "n_disputed": 0,
+            "disputed_verdicts": {},
+            "majority_n_passed": 3,
+            "majority_n_criteria": 4,
+            "majority_n_grading_errors": 0,
+            "majority_all_pass": False,
+            "usage": None,
+        }
+
+    def test_tiebreaker_grading_error_preserves_dual_aggregate(
+        self,
+        setup,
+        monkeypatch,
+    ):
+        import lab_core.evaluation.run_eval as re
+
+        class FlakyTiebreakerJudge:
+            def __init__(self, model):
+                self.model = model
+
+            def evaluate_from_file(self, prompt_name, variables):
+                criterion_number = int(variables["criterion_title"].split()[-1])
+                if self.model == "gemini-3.1-pro-preview":
+                    raise RuntimeError("tiebreaker unavailable")
+                verdict = "fail" if self.model == "gpt-5.5" and criterion_number == 4 else "pass"
+                return {"verdict": verdict, "reasoning": verdict}
+
+        monkeypatch.setattr(re, "Judge", FlakyTiebreakerJudge)
+
+        aggregate = re.evaluate_run_dual(
+            "test-run",
+            "test-practice/test-task",
+            tiebreaker_model="gemini-3.1-pro-preview",
+        )
+
+        assert (setup / "test-run" / "scores_dual.json").exists()
+        assert aggregate["dual_criterion_pass"] == pytest.approx(0.875)
+        tb = aggregate["tiebreaker"]
+        assert tb["n_disputed"] == 1
+        assert tb["disputed_verdicts"] == {"C-04": "error"}
+        assert tb["majority_n_passed"] == 3
+        assert tb["majority_n_grading_errors"] == 1
+        assert tb["majority_all_pass"] is False
+
+    def test_tiebreaker_rejects_panel_judge_as_tiebreaker(self, setup):
+        import lab_core.evaluation.run_eval as re
+
+        with pytest.raises(ValueError, match="differ from both panel judges"):
+            re.evaluate_run_dual(
+                "test-run",
+                "test-practice/test-task",
+                tiebreaker_model="gpt-5.5",
+            )
+
+    @pytest.mark.parametrize(
+        ("extra_args", "expected_err"),
+        [
+            (["--judges", "claude-sonnet-4-6", "--tiebreaker", "gemini-3.1-pro-preview"], "--tiebreaker requires two judges"),
+            (["--judges", "claude-sonnet-4-6", "gpt-5.5", "--tiebreaker", "gpt-5.5"], "--tiebreaker must differ from both judges"),
+        ],
+    )
+    def test_cli_rejects_invalid_tiebreaker_args(self, monkeypatch, capsys, extra_args, expected_err):
+        import sys
+        import lab_core.evaluation.run_eval as re
+
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            ["run_eval", "--run-id", "test-run", "--task", "test-practice/test-task", *extra_args],
+        )
+        with pytest.raises(SystemExit) as exc:
+            re.main()
+        assert exc.value.code == 2
+        assert expected_err in capsys.readouterr().err
+
 
 class TestJudgeModelResolution:
     @pytest.mark.parametrize(

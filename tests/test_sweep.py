@@ -450,3 +450,103 @@ def test_custom_model_dry_run_sweeps_only_custom_entries(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "Models: chat-completions/Qwen/Qwen3-32B" in result.stdout
     assert "1 models × 1 tasks" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("tiebreaker", "payload", "expected"),
+    [
+        # Matching tiebreaker with zero errors -> skip
+        (
+            "gemini-3.1-pro-preview",
+            {
+                "judges": ["claude-sonnet-4-6", "gpt-5.5"],
+                "tiebreaker": {"model": "gemini-3.1-pro-preview", "majority_n_grading_errors": 0},
+            },
+            "skip",
+        ),
+        # Missing tiebreaker block when tiebreaker requested -> re-eval
+        (
+            "gemini-3.1-pro-preview",
+            {"judges": ["claude-sonnet-4-6", "gpt-5.5"]},
+            "no_metrics",
+        ),
+        # Different tiebreaker model -> re-eval
+        (
+            "gemini-3.1-pro-preview",
+            {
+                "judges": ["claude-sonnet-4-6", "gpt-5.5"],
+                "tiebreaker": {"model": "claude-opus-4-8", "majority_n_grading_errors": 0},
+            },
+            "no_metrics",
+        ),
+        # Matching tiebreaker with grading errors -> re-eval
+        (
+            "gemini-3.1-pro-preview",
+            {
+                "judges": ["claude-sonnet-4-6", "gpt-5.5"],
+                "tiebreaker": {"model": "gemini-3.1-pro-preview", "majority_n_grading_errors": 1},
+            },
+            "no_metrics",
+        ),
+        # Tiebreaker present in file when none requested -> skip
+        (
+            None,
+            {
+                "judges": ["claude-sonnet-4-6", "gpt-5.5"],
+                "tiebreaker": {"model": "gemini-3.1-pro-preview", "majority_n_grading_errors": 0},
+            },
+            "skip",
+        ),
+    ],
+)
+def test_eval_only_validates_tiebreaker_in_existing_scores(tmp_path, monkeypatch, tiebreaker, payload, expected):
+    import lab_core.utils.sweep as sweep
+
+    run_dir = tmp_path / "run-1"
+    run_dir.mkdir()
+    (run_dir / "scores_dual.json").write_text(json.dumps(payload), encoding="utf-8")
+
+    monkeypatch.setattr(sweep.paths, "results_dir", lambda: tmp_path)
+    monkeypatch.setattr(sweep, "find_latest_run", lambda _cfg: "run-1")
+
+    _, status, _ = sweep._run_eval_worker(("cfg", "area/task", None, tiebreaker))
+    assert status == expected
+
+
+def test_eval_worker_forwards_tiebreaker_flag(tmp_path, monkeypatch):
+    import lab_core.utils.sweep as sweep
+
+    run_dir = tmp_path / "results" / "run-1"
+    run_dir.mkdir(parents=True)
+    (run_dir / "metrics.json").write_text("{}", encoding="utf-8")
+
+    captured: list[list[str]] = []
+
+    def fake_run(cmd, timeout, cwd):
+        captured.append(cmd)
+        return 0, "", "", False
+
+    monkeypatch.setenv("LAB_ROOT", str(tmp_path))
+    monkeypatch.setattr(sweep, "find_latest_run", lambda _cfg: "run-1")
+    monkeypatch.setattr(sweep, "_run_subprocess_managed", fake_run)
+
+    run_id, status, _ = sweep._run_eval_worker(("cfg", "area/task", None, "gemini-3.1-pro-preview"))
+    assert run_id == "run-1"
+    assert status == "ok"
+    assert captured and captured[0][-2:] == ["--tiebreaker", "gemini-3.1-pro-preview"]
+
+
+@pytest.mark.parametrize(
+    ("flags", "expected_rc", "expected_err"),
+    [
+        (["--tiebreaker", "gemini-3.1-pro-preview", "--dry-run"], 0, ""),
+        (["--judges", "claude-sonnet-4-6", "--tiebreaker", "gemini-3.1-pro-preview", "--dry-run"], 2, "--tiebreaker requires two judges"),
+        (["--tiebreaker", "gpt-5.5", "--dry-run"], 2, "--tiebreaker must differ from both judges"),
+    ],
+)
+def test_sweep_cli_tiebreaker_validation(tmp_path, flags, expected_rc, expected_err):
+    _write_task(tmp_path, "area/task")
+    result = _sweep_cli(tmp_path, "area/task", *flags)
+    assert result.returncode == expected_rc, result.stderr
+    if expected_err:
+        assert expected_err in result.stderr

@@ -163,6 +163,7 @@ def evaluate_run_dual(
     task: str,
     parallel: int = 6,
     judge_models: tuple[str, str] = JUDGE_MODELS,
+    tiebreaker_model: str | None = None,
 ) -> dict:
     """Score a run with two judges and average the result.
 
@@ -170,11 +171,17 @@ def evaluate_run_dual(
     preserved alongside the aggregate so single-judge artifacts are not
     overwritten. If any criterion could not be graded by either judge, the
     per-judge results are kept, no aggregate is written, and RuntimeError is raised.
+
+    With `tiebreaker_model`, a third judge grades only the criteria the two judges
+    disagree on, and a `tiebreaker` block records the 2-of-3 majority verdicts. The
+    existing dual fields are unchanged, so dual results stay comparable.
     """
     if len(judge_models) != 2:
         raise ValueError("Dual evaluation requires exactly two judge models")
     if len(set(judge_models)) != 2:
         raise ValueError("Dual evaluation requires two distinct judge models")
+    if tiebreaker_model is not None and tiebreaker_model in judge_models:
+        raise ValueError("The tie-breaker judge must differ from both panel judges")
 
     per_judge: dict[str, dict] = {}
     run_dir = paths.results_dir() / run_id
@@ -235,11 +242,58 @@ def evaluate_run_dual(
         "dual_all_pass_rate": dual_ap,
         "all_pass": dual_ap == 1.0,
     }
+    if tiebreaker_model is not None:
+        aggregate["tiebreaker"] = _break_ties(
+            run_id=run_id, task=task, per_judge=per_judge,
+            tiebreaker_model=tiebreaker_model, parallel=parallel,
+        )
     out_path.write_text(
         json.dumps(aggregate, indent=2),
         encoding="utf-8",
     )
     return aggregate
+
+
+def _break_ties(*, run_id: str, task: str, per_judge: dict[str, dict], tiebreaker_model: str, parallel: int) -> dict:
+    """Grade only the criteria two judges disagree on with a third judge; return majority verdicts."""
+    first, second = (
+        {c["id"]: c["verdict"] for c in scores["criteria_results"]} for scores in per_judge.values()
+    )
+    disputed = [cid for cid in first if first[cid] != second.get(cid)]
+    disputed_set = set(disputed)
+    third: dict[str, str] = {}
+    usage = None
+    if disputed:
+        config = json.loads((paths.task_dir(task) / "task.json").read_text(encoding="utf-8"))
+        subset = [c for c in config["criteria"] if c["id"] in disputed_set]
+        judge = Judge(model=tiebreaker_model)
+        result = score_rubric(
+            criteria=subset,
+            run_dir=paths.results_dir() / run_id,
+            judge=judge,
+            task_desc=config["title"],
+            parallel=parallel,
+        )
+        third = {c["id"]: c["verdict"] for c in result.criteria_results}
+        judge_usage = getattr(judge, "usage", None)
+        if judge_usage is not None:
+            usage = {
+                "input_tokens": judge_usage.input_tokens,
+                "output_tokens": judge_usage.output_tokens,
+            }
+    majority = {cid: (third.get(cid, "error") if cid in disputed_set else verdict) for cid, verdict in first.items()}
+    n_errors = sum(1 for v in majority.values() if v == "error")
+    n_passed = sum(1 for v in majority.values() if v == "pass")
+    return {
+        "model": tiebreaker_model,
+        "n_disputed": len(disputed),
+        "disputed_verdicts": {cid: third.get(cid, "error") for cid in disputed},
+        "majority_n_passed": n_passed,
+        "majority_n_criteria": len(majority),
+        "majority_n_grading_errors": n_errors,
+        "majority_all_pass": n_errors == 0 and len(majority) > 0 and n_passed == len(majority),
+        "usage": usage,
+    }
 
 
 def _print_summary(scores: dict):
@@ -269,6 +323,12 @@ def _print_dual_summary(aggregate: dict) -> None:
     print()
     print(f"  Dual criterion-pass: {aggregate['dual_criterion_pass'] * 100:.1f}%")
     print(f"  Dual all-pass:       {aggregate['dual_all_pass_rate'] * 100:.1f}%")
+    if tb := aggregate.get("tiebreaker"):
+        print(
+            f"  Tie-breaker ({tb['model']}): {tb['n_disputed']} disputed criteria; "
+            f"majority {tb['majority_n_passed']}/{tb['majority_n_criteria']}"
+            + ("  ALL-PASS" if tb["majority_all_pass"] else "")
+        )
     print()
     print(
         f"  Per-judge scores:    results/{aggregate['run_id']}/scores_<judge>.json"
@@ -317,6 +377,15 @@ def main():
         default=6,
         help="Number of judge calls to run concurrently.",
     )
+    parser.add_argument(
+        "--tiebreaker",
+        metavar="MODEL",
+        default=None,
+        help=(
+            "Dual-judge only: a third judge grades just the criteria the two judges disagree on, "
+            "recorded as a 2-of-3 majority in scores_dual.json. Dual fields are unchanged."
+        ),
+    )
     parser.add_argument("--verbose", action="store_true", help="Print detailed output")
     args = parser.parse_args()
 
@@ -324,6 +393,10 @@ def main():
         judge_models = resolve_judge_models(args.judges, args.judge_model)
     except ValueError as exc:
         parser.error(str(exc))
+    if args.tiebreaker and len(judge_models) != 2:
+        parser.error("--tiebreaker requires two judges")
+    if args.tiebreaker and args.tiebreaker in judge_models:
+        parser.error("--tiebreaker must differ from both judges")
 
     paths.load_env()
 
@@ -336,6 +409,7 @@ def main():
             task=args.task,
             parallel=args.parallel,
             judge_models=judge_models,
+            tiebreaker_model=args.tiebreaker,
         )
         if args.verbose:
             print(json.dumps(scores, indent=2))
