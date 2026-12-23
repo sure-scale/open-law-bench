@@ -742,7 +742,9 @@ def main():
                         help="Filter by keyword (e.g., opus sonnet gpt gemini grok xai)")
     parser.add_argument("--reasoning", default=None,
                         help="Filter by reasoning level (e.g., low, medium, high)")
-    parser.add_argument("--task", required=True, help="Task ID, workflow, practice area, or 'all'")
+    parser.add_argument("--task", default=None, help="Task ID, workflow, practice area, or 'all'")
+    parser.add_argument("--verified", action="store_true",
+                        help="Run only tasks listed in tasks/verified-v1.json")
     parser.add_argument("--max-turns", type=int, default=200)
     judge_group = parser.add_mutually_exclusive_group()
     judge_group.add_argument(
@@ -783,7 +785,17 @@ def main():
         sys.exit(1)
 
     # Discover tasks
-    tasks = discover_tasks(args.task)
+    if args.verified and args.task:
+        parser.error("--verified cannot be combined with --task")
+    if not args.verified and not args.task:
+        parser.error("one of --task or --verified is required")
+    if args.verified:
+        manifest_path = paths.tasks_dir() / "verified-v1.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        tasks = [entry["id"] for entry in manifest["tasks"]]
+        args.task = "verified"
+    else:
+        tasks = discover_tasks(args.task)
     print(f"Tasks: {tasks}")
 
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")

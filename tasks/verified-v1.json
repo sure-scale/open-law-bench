@@ -1,0 +1,162 @@
+{
+  "manifest_version": "1.0",
+  "subset_id": "verified-v1",
+  "updated_at": "2026-12-23",
+  "description": "Tasks in Open Legal Agent Bench whose instructions, rubric criteria, and source documents have been audited against primary matter files and applicable legal authority, plus the 2 MIT-licensed LAB 2.0 sample tasks. Excluded as irreconcilable: employment-labor/identify-issues-in-warn-act-notice (#255).",
+  "tasks": [
+    {
+      "id": "antitrust-competition/extract-market-share-data/scenario-02",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 49,
+      "document_count": 6,
+      "verification_notes": "Issue #115: C-034 corrected to 2023 DOJ/FTC Merger Guidelines Guideline 1 (HHI > 1,800 and ΔHHI > 100; combined share > 30% and ΔHHI > 100)."
+    },
+    {
+      "id": "arbitration-international-dispute-resolution/draft-challenge-to-arbitrator-appointment",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 57,
+      "document_count": 8,
+      "verification_notes": "PR #201: ICC 2021 Rules (30-day Art. 14(2), Art. 3(4), Art. 11(2) 'reasonable doubts') and 2024 IBA Guidelines citations verified across C-007/C-010/C-019/C-028/C-029/C-030/C-035/C-037."
+    },
+    {
+      "id": "banking-finance/draft-fee-letter",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 70,
+      "document_count": 6,
+      "verification_notes": "Issue #209: instructions broadened to cover gaps and key drafting points alongside inconsistencies."
+    },
+    {
+      "id": "banking-finance/draft-guaranty-agreement",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 64,
+      "document_count": 7,
+      "verification_notes": "Issue #209: C-031 updated to accept either 600 Travis Street (5 sources) or 610 Travis Street (lender email) and/or flag discrepancy."
+    },
+    {
+      "id": "bankruptcy-restructuring/draft-first-day-motions-package",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 70,
+      "document_count": 10,
+      "verification_notes": "Issue #209: C-023 corrected to WARN Act 29 U.S.C. § 2101(a)(2)-(3) plant-closing/mass-layoff site thresholds."
+    },
+    {
+      "id": "capital-markets/extract-key-terms-from-section-16-filings",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 63,
+      "document_count": 8,
+      "verification_notes": "PR #200: gift acquisition vs. disposition, EO 14133 Jan 9 2025 filing deadline, Rule 16b-6(b) option/RSU exemption, and Rule 10b5-1 Form 4 timeliness verified (C-028/C-035/C-038/C-039/C-052/C-062)."
+    },
+    {
+      "id": "contracts/commercial-vendor-customer/non-disclosure-agreement-counterparty-paper-review",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 62,
+      "document_count": 8,
+      "verification_notes": "PR #231 / Issue #165: removed ungrounded C-048 requiring 'Canopy' code name inside redline."
+    },
+    {
+      "id": "corporate-governance/draft-action-by-incorporator",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 45,
+      "document_count": 4,
+      "verification_notes": "Issue #209: C-011 cites 8 Del. C. § 107 with explicit cessation requirement; C-002 and instructions clarify separate board-action section in action-by-incorporator.docx."
+    },
+    {
+      "id": "corporate-governance/triage-vendor-ai-contracts-for-compliance-with-eu-ai-liability-directive",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 57,
+      "document_count": 8,
+      "verification_notes": "Issue #245: corrected withdrawn EU AI Liability Directive proposal (COM(2022) 496 final, withdrawn Oct 2025 OJ C/2025/5423), Directive (EU) 2024/2853 (revised PLD), PLD Arts. 4(18)/8(2) & 15, and AI Act Art. 73 across docs and task.json."
+    },
+    {
+      "id": "corporate-ma/assess-litigation-and-regulatory-risk-from-targets-pending-matters",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 48,
+      "document_count": 9,
+      "verification_notes": "PR #206 / Issue #152: removed ungrounded $31M escrow / $620M EV references; grounded C-032/C-033/C-037/C-043 in reserve-schedule.xlsx and deleted C-048."
+    },
+    {
+      "id": "data-privacy-cybersecurity/draft-supervisory-authority-breach-notification",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 69,
+      "document_count": 8,
+      "verification_notes": "PR #98 / Issue #79: removed 7 disjoint Athena/MedBridge/Cumulon files; verified all 8 Solaren/Nebula files and 69 criteria coherent."
+    },
+    {
+      "id": "emerging-companies-venture-capital/draft-legal-opinion-for-series-b-preferred-stock-financing",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 60,
+      "document_count": 10,
+      "verification_notes": "PR #198: DGCL § 141(b) default quorum and Schedule of Purchasers totals verified (C-020/C-022/C-023/C-024/C-060) plus C-021 polish."
+    },
+    {
+      "id": "firm-knowledge/tasks/113",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 7,
+      "document_count": 9288,
+      "verification_notes": "Issue #191: removed contradictory fabricated ECF refs from draft 1011-00004 proposed order and clarified filed motions in instructions and C-007."
+    },
+    {
+      "id": "international-trade-sanctions/draft-export-license-application",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 46,
+      "document_count": 8,
+      "verification_notes": "PR #202: verified 17 EAR/ECCN hunks including 6A003.b.4.a / Note 1, Singapore A:6/B, Burma D:1/D:3/D:5, 4-year § 750.7(g) validity, and C-014 Block 17/24 polish."
+    },
+    {
+      "id": "international-trade-sanctions/draft-initial-voluntary-self",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 78,
+      "document_count": 8,
+      "verification_notes": "Issue #209: C-076/C-077 deliverable wording aligned, § 744.6 PRC end-use misstatement corrected, C-062 scoped to initial VSD under 15 CFR § 764.5(d)(2)(i)."
+    },
+    {
+      "id": "lab2-samples/litigation-sample",
+      "origin": "lab-2.0-sample",
+      "criteria_count": 68,
+      "document_count": 67,
+      "verification_notes": "Converted from harveyai/legalagentbenchmark-2.0 (MIT); all 67 documents and 68 criteria schema- and extraction-verified."
+    },
+    {
+      "id": "lab2-samples/transactional-sample",
+      "origin": "lab-2.0-sample",
+      "criteria_count": 44,
+      "document_count": 54,
+      "verification_notes": "Converted from harveyai/legalagentbenchmark-2.0 (MIT); all 54 documents and 44 criteria schema- and extraction-verified."
+    },
+    {
+      "id": "real-estate/extract-psa-key-terms/scenario-01",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 75,
+      "document_count": 3,
+      "verification_notes": "Issue #129: C-002 updated to accept Bridgewater Capital Partners LLC, Calverley Capital Partners LLC, or both with discrepancy noted."
+    },
+    {
+      "id": "tax/draft-tax-court-petition",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 52,
+      "document_count": 6,
+      "verification_notes": "PR #199: deleted C-006/C-049/C-055 and verified C-008/C-022/C-027/C-031 against Tax Court Rules, IRC §§ 1231/168/461, and Treas. Reg. §§ 1.461-4/-5."
+    },
+    {
+      "id": "trusts-estates-private-client/draft-consent-to-adoption",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 35,
+      "document_count": 6,
+      "verification_notes": "PR #239: C-017 accepts name discrepancy flag/placeholder; C-034 retargeted to drafting-memorandum.docx with 'completed/dated' wording."
+    },
+    {
+      "id": "white-collar-defense-investigations/draft-response-to-sec-wells-notice",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 40,
+      "document_count": 10,
+      "verification_notes": "Issue #209: C-011 FAIL clause updated to cover complete omission of the whistleblower complaint."
+    },
+    {
+      "id": "white-collar-defense-investigations/extract-relevant-transactions-from-accounting-records",
+      "origin": "lab-1.0-audited",
+      "criteria_count": 58,
+      "document_count": 11,
+      "verification_notes": "Issue #256: fee-calculation-q2q3-2023.xlsx rebuilt with live SUM/SUMIF formulas and cached values ($41,910,000 / $85,691.25 / $171,382.50); C-020/C-022/C-026/C-031/C-032/C-033/C-034/C-047/C-051 reconciled."
+    }
+  ]
+}

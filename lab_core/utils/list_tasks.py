@@ -107,10 +107,20 @@ def main():
         "--work-type",
         help="Filter by work type, e.g. analyze, draft, review, research",
     )
+    parser.add_argument(
+        "--verified",
+        action="store_true",
+        help="List only tasks in tasks/verified-v1.json",
+    )
     args = parser.parse_args()
 
     tasks = discover_tasks()
 
+    if args.verified:
+        manifest_path = paths.tasks_dir() / "verified-v1.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        verified_ids = {entry["id"] for entry in manifest["tasks"]}
+        tasks = [t for t in tasks if t["id"] in verified_ids]
     if args.area:
         tasks = [t for t in tasks if args.area in t["area"]]
     if args.work_type:

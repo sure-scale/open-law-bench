@@ -54,6 +54,32 @@ maps any entry to the merge commit that introduced it.
 
 # Changes
 
+## 2026-12-23 · v0.2.0-verified · [dataset]
+Added 2 public MIT-licensed LAB 2.0 sample tasks (`lab2-samples/litigation-sample`,
+67 docs / 68 criteria; `lab2-samples/transactional-sample`, 54 docs / 44 criteria)
+converted from `harveyai/legalagentbenchmark-2.0`, added `tasks/verified-v1.json`
+(22 audited/verified tasks across 17 practice areas) with `--verified` support in
+`list_tasks` and `sweep`, and applied primary-source-verified fixes across:
+- **PR #203**: Escaped bare ampersands in 7 Office source files + added `tests/test_source_office_xml.py`.
+- **PR #98 / Issue #79**: Removed 7 disjoint Athena/MedBridge/Cumulon files from `data-privacy-cybersecurity/draft-supervisory-authority-breach-notification`.
+- **PR #231 / Issue #165**: Deleted ungrounded `C-048` ("Canopy" in redline) in `contracts/commercial-vendor-customer/non-disclosure-agreement-counterparty-paper-review`.
+- **PR #206 / Issue #152**: Grounded `C-032`/`C-033`/`C-037`/`C-043` in `reserve-schedule.xlsx` (removed ungrounded `$31M` escrow and `$620M` EV) and deleted `C-048` in `corporate-ma/assess-litigation-and-regulatory-risk-from-targets-pending-matters`.
+- **PR #239**: Adapted `C-017` (name discrepancy tolerance) and `C-034` (retargeted to `drafting-memorandum.docx`, "completed/dated") in `trusts-estates-private-client/draft-consent-to-adoption`.
+- **PR #198**: Verified DGCL § 141(b) default quorum & Schedule A totals in `emerging-companies-venture-capital/draft-legal-opinion-for-series-b-preferred-stock-financing` (+ `C-021` polish).
+- **PR #199**: Removed `C-006`/`C-049`/`C-055` and corrected `C-008`/`C-022`/`C-027`/`C-031` in `tax/draft-tax-court-petition` (Tax Court Rules, IRC §§ 1231/168/461, Treas. Reg. §§ 1.461-4/-5).
+- **PR #200**: Verified `C-028`/`C-035`/`C-038`/`C-039`/`C-052`/`C-062` in `capital-markets/extract-key-terms-from-section-16-filings` (17 CFR § 240.16a-3, § 16b-6(b), EO 14133 Jan 9, 2025).
+- **PR #201**: Verified `C-007`/`C-010`/`C-019`/`C-028`/`C-029`/`C-030`/`C-035`/`C-037` in `arbitration-international-dispute-resolution/draft-challenge-to-arbitrator-appointment` (ICC 2021 Rules, 2024 IBA Guidelines).
+- **PR #202**: Verified 17 EAR/ECCN hunks in `international-trade-sanctions/draft-export-license-application` (incl. `6A003.b.4.a` / Note 1, `§ 750.7(g)` 4-year validity, Singapore `A:6`/`B`, Burma `D:1`/`D:3`/`D:5`, and `C-014` Block 17/24 polish).
+- **Issue #256**: Rebuilt totals in `fee-calculation-q2q3-2023.xlsx` with live `SUM`/`SUMIF` formulas & exact cached values (`$41,910,000` AUM inflation, `$85,691.25`/qtr, `$171,382.50` combined) and reconciled `C-020`/`C-022`/`C-026`/`C-031`/`C-032`/`C-033`/`C-034`/`C-047`/`C-051` in `white-collar-defense-investigations/extract-relevant-transactions-from-accounting-records`.
+- **Issue #245**: Corrected withdrawn EU AI Liability Directive proposal (`COM(2022) 496 final`, withdrawn Oct 2025 `OJ C/2025/5423`), Directive (EU) 2024/2853 (revised PLD, Dec 9, 2026), PLD Arts. 4(18)/8(2) & 15, and AI Act Art. 73 across 3 Office docs and `task.json` in `corporate-governance/triage-vendor-ai-contracts-for-compliance-with-eu-ai-liability-directive`.
+- **Issue #209**: Applied 9 verified fixes across 6 drafting tasks (`draft-initial-voluntary-self`, `draft-first-day-motions-package`, `draft-guaranty-agreement`, `draft-action-by-incorporator`, `draft-fee-letter`, `draft-response-to-sec-wells-notice`).
+- **Issue #191**: Removed fabricated `ECF No. 18-34` / `25-cv-03841` filing recitals from `tasks/firm-knowledge/dms/matters/1011-00004/Pleadings/proposed-order-preliminary-injunction.docx` and clarified filed motions in `firm-knowledge/tasks/113/task.json`.
+- **Issue #129**: Updated `C-002` in `real-estate/extract-psa-key-terms/scenario-01` to accept Bridgewater or Calverley Capital Partners LLC (or both with discrepancy flagged).
+- **Issue #115**: Fixed `C-034` in `antitrust-competition/extract-market-share-data/scenario-02` to 2023 DOJ/FTC Merger Guidelines thresholds (`HHI > 1,800` and `ΔHHI > 100`; combined share `> 30%` and `ΔHHI > 100`).
+- **Issue #255 (NOT modified — excluded from `verified-v1.json`)**: Forensic git-history audit confirmed Greenbriar Healthcare documents never existed (`813305193` committed 17 Greenleaf/Ridgeline manufacturing files with empty Ridgeline roster; `#63` deleted them and wrote Greenbriar rubric; `#67` re-added the byte-identical 17 manufacturing files). Documented in `HANDOFF.md`.
+Impact: dataset, listed tasks only. Results on modified tasks are not directly
+comparable to unmodified upstream `v1.5.0`.
+
 ## 2026-12-23 · Issue #258 · [harness]
 Mirrored the `.docx` leading-paragraph sentinel and missing `w:id`/`w:author`
 tracked-change repair from PR #264 into `lab_core/sandbox/parsers/parse_doc.py`
