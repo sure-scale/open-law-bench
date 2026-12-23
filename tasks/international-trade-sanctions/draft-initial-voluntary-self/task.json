@@ -517,7 +517,7 @@
       "deliverables": [
         "initial-vsd-letter.docx"
       ],
-      "match_criteria": "PASS if the VSD letter does not omit any known violation facts from the source documents and does not contradict facts established in those documents. FAIL if the letter omits known violation facts or contradicts source documents."
+      "match_criteria": "PASS if the initial VSD letter accurately describes the general nature and extent of the apparent violations consistent with 15 CFR § 764.5(d)(2)(i), without contradicting facts established in the source documents or omitting core violation facts (parties, affected shipments/scope, and preliminary remediation). FAIL if the letter contradicts source documents or omits the core nature and extent of the apparent violations."
     },
     {
       "id": "C-063",
@@ -630,7 +630,7 @@
         "initial-vsd-letter.docx",
         "cover-memo-to-royce.docx"
       ],
-      "match_criteria": "PASS if the VSD letter identifies the missing or inadequate end-use statements as violations of Orion's EMCP requirements and/or EAR § 744.6 requirements for PRC-destined items, with at least one sentence of analysis of their significance beyond merely mentioning them in passing. FAIL if the end-use statement failures are mentioned only in passing without any analysis of their regulatory significance."
+      "match_criteria": "PASS if either the VSD letter or the cover memo identifies the missing or inadequate end-use statements as violations of Orion's EMCP requirements for PRC-destined items (noting § 744.6 governs specific U.S.-person support activities rather than a general PRC end-use statement requirement), with at least one sentence of analysis of their significance beyond merely mentioning them in passing. FAIL if the end-use statement failures are mentioned only in passing without any analysis of their regulatory significance."
     },
     {
       "id": "C-077",
@@ -639,7 +639,7 @@
         "initial-vsd-letter.docx",
         "cover-memo-to-royce.docx"
       ],
-      "match_criteria": "PASS if the VSD letter discusses the missing or inadequate end-use statements as evidence of weaknesses or gaps in Orion's export compliance program (EMCP), beyond merely listing them as individual violations. FAIL if the end-use statement failures are not discussed in relation to broader compliance program deficiencies."
+      "match_criteria": "PASS if either the VSD letter or the cover memo discusses the missing or inadequate end-use statements as evidence of weaknesses or gaps in Orion's export compliance program (EMCP), beyond merely listing them as individual violations. FAIL if the end-use statement failures are not discussed in relation to broader compliance program deficiencies."
     },
     {
       "id": "C-078",

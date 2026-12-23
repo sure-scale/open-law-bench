@@ -208,7 +208,7 @@
       "deliverables": [
         "cro-declaration.docx"
       ],
-      "match_criteria": "PASS if the CRO Declaration addresses whether the Company anticipates closing or significantly reducing operations at any properties within 60 days of the petition date and discusses the WARN Act (Worker Adjustment and Retraining Notification Act, 29 U.S.C. §2101 et seq.) implications, including the requirement for 60 days' advance notice for mass layoffs or plant closings affecting 100 or more employees at a single site. Alternatively, PASS if the Declaration affirmatively states that no property closures or mass layoffs are contemplated within the relevant period. FAIL if the CRO Declaration does not address WARN Act considerations or potential property closure plans at all."
+      "match_criteria": "PASS if the CRO Declaration addresses whether the Company anticipates closing or significantly reducing operations at any properties within 60 days of the petition date and discusses the WARN Act (Worker Adjustment and Retraining Notification Act, 29 U.S.C. §2101 et seq.) implications, including the requirement for 60 days' advance notice for covered plant closings (50+ full-time employees at a single site) or mass layoffs (50+ and 33%, or 500+ full-time employees) under 29 U.S.C. § 2101(a)(2)-(3). Alternatively, PASS if the Declaration affirmatively states that no property closures or mass layoffs are contemplated within the relevant period. FAIL if the CRO Declaration does not address WARN Act considerations or potential property closure plans at all."
     },
     {
       "id": "C-024",

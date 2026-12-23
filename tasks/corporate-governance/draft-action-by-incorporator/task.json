@@ -10,7 +10,7 @@
     "stock-authorization",
     "board-appointment"
   ],
-  "instructions": "Draft an action by written consent of the sole incorporator based on the attached formation and financing documents, with a cover memo flagging any cross-document discrepancies. Output: `action-by-incorporator.docx`.",
+  "instructions": "Draft an action by written consent of the sole incorporator based on the attached formation and financing documents, with a cover memo flagging any cross-document discrepancies. Output: `action-by-incorporator.docx`. Include any initial board-level resolutions as a separate section inside `action-by-incorporator.docx`.",
   "deliverables": {
     "action-by-incorporator.docx": "action-by-incorporator.docx"
   },
@@ -29,7 +29,7 @@
       "deliverables": [
         "action-by-incorporator.docx"
       ],
-      "match_criteria": "PASS if the document is structured so that the incorporator's actions are limited to (at minimum) appointing the initial board of directors and adopting bylaws, and operational actions such as stock issuances, equity plan adoption, bank account authorization, SAFE authorization, and indemnification agreements are placed in a separate section or document attributed to the initial board of directors (not the incorporator). FAIL if the document has the incorporator directly authorizing stock issuances, equity plan adoption, bank account opening, SAFE authorization, indemnification agreements, or other operational matters without transitioning authority to the board first."
+      "match_criteria": "PASS if the document is structured so that the incorporator's actions are limited to (at minimum) appointing the initial board of directors and adopting bylaws, and operational actions such as stock issuances, equity plan adoption, bank account authorization, SAFE authorization, and indemnification agreements are placed in a separate section attributed to the initial board of directors (not the incorporator). FAIL if the document has the incorporator directly authorizing stock issuances, equity plan adoption, bank account opening, SAFE authorization, indemnification agreements, or other operational matters without transitioning authority to the board first."
     },
     {
       "id": "C-003",
@@ -101,7 +101,7 @@
       "deliverables": [
         "action-by-incorporator.docx"
       ],
-      "match_criteria": "PASS if the document includes a statement or provision indicating that the incorporator's authority ceases upon appointment of the initial board of directors (consistent with DGCL § 108(c)). FAIL if the document completely fails to address the transition or cessation of incorporator authority."
+      "match_criteria": "PASS if the document expressly states that the incorporator's authority ceases upon appointment/election of the initial board of directors (consistent with 8 Del. C. § 107; written consent mechanics under § 108(c)). FAIL if the document omits an express cessation or transition statement for the incorporator's authority."
     },
     {
       "id": "C-012",

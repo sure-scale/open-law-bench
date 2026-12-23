@@ -262,7 +262,7 @@
       "deliverables": [
         "guaranty-agreement-draft.docx"
       ],
-      "match_criteria": "PASS if the notice provisions include the correct address for Ridgeline National Bank, N.A. at 610 Travis Street, 40th Floor, Houston, TX 77002. FAIL if the Lender's address is missing or incorrect."
+      "match_criteria": "PASS if the notice provisions include Ridgeline National Bank, N.A.'s address in Houston, TX 77002 as either '600 Travis Street, 40th Floor' (per Credit Agreement § 11.01, Subordination Agreement, and template comment) or '610 Travis Street, 40th Floor' (per lender-counsel email), ideally flagging or bracketing the discrepancy for confirmation. FAIL if the Lender's address is missing or uses an unrelated address."
     },
     {
       "id": "C-032",
