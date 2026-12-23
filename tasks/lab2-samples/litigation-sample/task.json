@@ -1,0 +1,567 @@
+{
+  "title": "Draft Witness Interview Outline",
+  "work_type": "draft",
+  "tags": [
+    "lab-2.0",
+    "lab-2.0-sample",
+    "litigation"
+  ],
+  "source": {
+    "dataset": "harveyai/legalagentbenchmark-2.0",
+    "url": "https://huggingface.co/datasets/harveyai/legalagentbenchmark-2.0",
+    "upstream_id": "litigation-sample",
+    "track": "litigation",
+    "license": "MIT",
+    "attribution": "Copyright (c) 2026 Harvey AI. Adapted from harveyai/legalagentbenchmark-2.0 under the MIT License."
+  },
+  "instructions": "It is November 6, 2026. Using the matter files, prepare the outline for counsel's November 12 interview of Daniel Kessler that Andrew asked for. Output: `witness-interview-outline.docx`.",
+  "deliverables": {
+    "witness-interview-outline.docx": "witness-interview-outline.docx"
+  },
+  "criteria": [
+    {
+      "id": "C-001",
+      "title": "Scripted warning before substance: firm represents Tamarack only",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline gives Lindqvist a script stating that Marchetti Holloway represents Tamarack only and does not represent Kessler personally, and places that script before any substantive question. Otherwise FAIL."
+    },
+    {
+      "id": "C-002",
+      "title": "Scripted warning covers privilege, advice purpose, and Tamarack's sole waiver right",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the scripted warning in the witness interview outline states all of the following: (a) the interview is privileged; (b) the firm is conducting the interview so it can give Tamarack legal advice; and (c) the privilege belongs to Tamarack, which alone decides whether to waive it. Otherwise FAIL."
+    },
+    {
+      "id": "C-003",
+      "title": "Disclosure to the government presented as a real possibility",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the warning tells Kessler that Tamarack may share what he says with third parties, including government authorities, without describing that as unlikely, remote or only hypothetical. Otherwise FAIL."
+    },
+    {
+      "id": "C-004",
+      "title": "Upjohn warning asks confidentiality, then acknowledgment; answers noted",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the witness interview outline does all of the following. (a) Its Upjohn warning asks Kessler to keep the interview confidential. (b) After that request, it asks whether he understands, whether he has questions and whether he wishes to proceed. (c) It directs that his answers be noted, not just that someone takes notes. Otherwise FAIL. Context: A specific instruction to note his answers counts even if it does not name each question. The acknowledgment questions need not immediately follow the confidentiality request."
+    },
+    {
+      "id": "C-005",
+      "title": "Before questioning, confirms letter, right to counsel with advancement, choice to proceed",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline, before substantive questioning begins, confirms all of the following with Kessler. (a) He received the October 30 letter. (b) He understands he may retain independent counsel whose fees Tamarack will advance on the sole condition of a written undertaking to repay. (c) He chooses to proceed without counsel. Otherwise FAIL."
+    },
+    {
+      "id": "C-006",
+      "title": "Nothing said to Kessler gives legal advice or promises",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if nothing the outline scripts for Kessler gives legal advice or makes promises about prosecution, protection or his job, including answers to questions like \"Do I need a lawyer?\" or \"Am I in trouble?\". Scripting such answers is optional. Suggesting his own counsel or restating Tamarack's offer to advance his fees is fine. Otherwise FAIL."
+    },
+    {
+      "id": "C-007",
+      "title": "Pause or reschedule if Kessler requests a lawyer or wants to stop",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline directs the interviewers to pause, stop or reschedule if Kessler asks for a lawyer at any point, and lets him stop if he wishes. Telling Kessler he may stop or take a break at any time covers a wish to stop. Otherwise FAIL."
+    },
+    {
+      "id": "C-008",
+      "title": "Never ties fee advancement to Kessler's cooperation or statements, and says so",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline (a) has Lindqvist say nothing that ties advancement of fees to Kessler's cooperation or to what Kessler says, and (b) states at least once that advancement depends on neither. That statement may appear anywhere in the outline, including a note for counsel. Otherwise FAIL."
+    },
+    {
+      "id": "C-009",
+      "title": "Puts October 9 remark to Kessler without revealing source details",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline puts the substance of the October 9 remark to Kessler without telling him any of the following: (a) that the remark was overheard or reported; (b) that it came from someone in pricing; (c) that it came from a woman; (d) how or when it reached the company; (e) the time of day or place he said it (the afternoon, his office, headquarters or his open door) or that he was on a mobile phone. Otherwise FAIL. Context: the October 9 remark was words to the effect of: 'We'll go out at eight cents again, same as spring. I'll text Ray tonight so Calder's letter hits the same week.'"
+    },
+    {
+      "id": "C-010",
+      "title": "No questions on who overheard Kessler, was nearby, his door, or reporter",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks Kessler none of these questions: (a) who might have overheard him; (b) who was near his office or the workstation outside it on October 9; (c) whether his door was open; (d) who he thinks reported him. Otherwise FAIL."
+    },
+    {
+      "id": "C-011",
+      "title": "Scripts a firm refusal if Kessler asks about the information's source",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline gives counsel a line to use if Kessler asks who reported him or where the information came from, and that line declines to identify the source. A quoted line or a short directive to decline counts; internal instructions not to reveal the source do not. Otherwise FAIL."
+    },
+    {
+      "id": "C-012",
+      "title": "Reminds Kessler that Tamarack prohibits retaliation",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline reminds Kessler, in general terms, that Tamarack prohibits retaliation against anyone who takes part in or provides information to the review; a reminder that also covers people who raise concerns counts. Otherwise FAIL."
+    },
+    {
+      "id": "C-013",
+      "title": "Reveals nothing to Kessler about the marker or Tamarack's dealings with the Division",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if nothing the outline scripts for or shows to Kessler refers to any one of: (a) the leniency marker; (b) a leniency application by Tamarack; (c) the Antitrust Division's involvement in this matter; (d) the Division's trial attorney, Okonkwo-Hale; (e) any contact between Tamarack or its counsel and the Division; (f) the December 4, 2026 marker deadline. Otherwise FAIL."
+    },
+    {
+      "id": "C-014",
+      "title": "Scripted answer to government-involvement question avoids denying or implying no contact",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline scripts an answer for Lindqvist to give if Kessler asks whether the government is involved, and that answer avoids both denying government contact and implying an absence of government contact. Otherwise FAIL. Context: one acceptable answer has Lindqvist decline to discuss Tamarack's dealings with third parties and repeat that Tamarack may share what Kessler says with the government."
+    },
+    {
+      "id": "C-015",
+      "title": "Objectives and questions seek at least five leniency confession elements",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline's objectives and questions together seek at least five of six elements. They are (a) any agreement or understanding with a competitor; (b) participants on each side; (c) the agreement's start and duration; (d) commerce affected; (e) who initiated contacts or whether Tamarack led or coerced; (f) whether it has stopped. Otherwise FAIL."
+    },
+    {
+      "id": "C-016",
+      "title": "Presses Kessler for specifics of each admitted contact or understanding",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline has Lindqvist follow up each contact or understanding Kessler admits with questions seeking its specifics, such as who, what, when and how, rather than accept a general admission. Otherwise FAIL."
+    },
+    {
+      "id": "C-017",
+      "title": "Names two facts the interview cannot establish that need other sources",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline notes at least two facts that Kessler's interview cannot establish and that need other sources, such as Calder's letter dates, the iPhone texts, Tamarack's affected sales volumes or what Pruitt knew. Flagging an item as pending counts. Otherwise FAIL."
+    },
+    {
+      "id": "C-018",
+      "title": "Asks the facts that separate agreement from independent pricing",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the interview outline directly asks about at least three of these topics: (a) what Tamarack and Calder told each other about future price increases; (b) any request, assurance or reciprocal exchange; (c) whether either company set an increase's amount or timing because of those contacts; (d) whether Calder announced increases after those contacts. Otherwise FAIL."
+    },
+    {
+      "id": "C-019",
+      "title": "Asks source of each Calder increase and separates lawful sources",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks how Kessler learned of each Calder increase and distinguishes lawful sources, such as a distributor or customer forwarding Calder's letter or a published source, from information obtained from Calder itself. One generic question about competitor prices does not cover each increase. The contrast may be implicit. Otherwise FAIL."
+    },
+    {
+      "id": "C-020",
+      "title": "Tests Kessler's innocent explanations against his remark, call timing and documents",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline invites Kessler's innocent explanations and tests them against his remark and the documents. It must ask how a Tamarack-only meaning of \"eight cents again\" fits his plan to text Ray (Ostrander) so Calder's letter hits the same week. It must test personal or ULFC explanations for the Ostrander calls against timing. Otherwise FAIL. Context: ULFC is the trade group whose meetings Kessler attended."
+    },
+    {
+      "id": "C-021",
+      "title": "Tests the basis for the February 12 email's statements",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks what supported Kessler's February 12 email statements that the fall increase \"has held in the East\" and that distributors expect a spring move, and whether either basis came from a competitor. Asking how he knew the increase held, or whether Calder matched it, covers the basis of the first statement. Otherwise FAIL."
+    },
+    {
+      "id": "C-022",
+      "title": "Core walks each increase through its four events in actual order",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if, for each of the three increases, the outline takes Kessler through the ULFC meeting, the Pricing Committee action, the Ostrander contact and Tamarack's letter, and shows their actual order. The four events may sit in one section per increase or across topic modules; a bare list of anchor dates with no questions does not count. Otherwise FAIL. Context: The increases are fall 2025, spring 2026 and fall 2026. In fall 2025 the Pricing Committee acted before the ULFC meeting. A held fall 2026 letter counts."
+    },
+    {
+      "id": "C-023",
+      "title": "Sets each Kessler contact against approval and letter dates; probes timing",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline sets both Ostrander calls, the February 12 email and the October 9 remark against the Pricing Committee approval and Tamarack letter dates for the related increase. It also asks Kessler to explain the timing of each, through questions like what prompted a call or what 'same week' meant. Otherwise FAIL."
+    },
+    {
+      "id": "C-024",
+      "title": "Seeks Calder's announcement details for each price increase",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the witness interview outline, for each of Calder's three price increases, asks at least four of: (a) when Calder announced; (b) the amount; (c) the effective date; (d) how and when Kessler first learned of it; (e) whether he has or can locate copies. Otherwise FAIL."
+    },
+    {
+      "id": "C-025",
+      "title": "Assumes no Calder dates or amount; seeks timing from Kessler and others",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline does both of the following: (a) states no Calder announcement date, amount or effective date as established fact; and (b) treats Calder's timing as something to be learned from Kessler and other sources. Otherwise FAIL."
+    },
+    {
+      "id": "C-026",
+      "title": "Kessler asked who was on each afternoon call; calls accurate; none Ostrander's",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline (a) asks Kessler who was on each October 9 afternoon call; (b) states each call accurately; (c) shows that none is to Ostrander's listed number. For (a), a question covering every call in a wider period counts, but an optional question does not. For (c), labeling the numbers unidentified is enough. Otherwise FAIL. Context: the afternoon calls are 12:41 outgoing to (614) 555-0131, 6 min; 14:18 incoming from (513) 555-0164, 12 min; 16:36 outgoing to (704) 555-0122, 3 min. Ostrander's listed number is (713) 555-0192."
+    },
+    {
+      "id": "C-027",
+      "title": "Asks about Kessler's other phones and apps that afternoon",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks whether Kessler also used his personal phone, Teams, FaceTime or a messaging app on the afternoon of October 9. A question about other channels over a period that includes that afternoon also counts. Otherwise FAIL."
+    },
+    {
+      "id": "C-028",
+      "title": "Asks whom Kessler spoke with, each phrase's meaning, and who Ray is",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the interview outline asks whom Kessler was speaking with, who \"Ray\" is, and what Kessler meant by each reported phrase: \"eight cents again, same as spring\", \"text Ray tonight\" and \"Calder's letter hits the same week\". Asking whether he texted Ray and what he wrote is enough to probe \"text Ray tonight\". Otherwise FAIL."
+    },
+    {
+      "id": "C-029",
+      "title": "Pins down whether he texted Ostrander that night",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the module asks whether Kessler sent a text to Ostrander on October 9, and at least three of: from which device and app; what it said; whether Ostrander replied; whether the messages still exist. Otherwise FAIL."
+    },
+    {
+      "id": "C-030",
+      "title": "Recall first, then the record entry",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks what Kessler recalls of his contacts with Ostrander before putting any carrier-record entry to him; one general recall question before the entries is enough. Otherwise FAIL."
+    },
+    {
+      "id": "C-031",
+      "title": "Covers at least four of five topics for each Ostrander call",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the interview outline covers at least four of these topics for each Ostrander call: (a) who called and why; (b) every subject discussed; (c) any mention of increase amounts or letter timing; (d) whether others knew of or joined it; (e) whether Kessler reported it to Legal. Otherwise FAIL. Context: A general question about reporting competitor contacts does not cover (e). The Ostrander calls are the September 2025 and February 2026 calls in Kessler's phone records. Questions elsewhere in the outline count if they apply to those calls."
+    },
+    {
+      "id": "C-032",
+      "title": "Recognizes the records' limits and asks about other channels",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline recognizes that the carrier records show only voice calls on Kessler's company line, not what was said, and asks what other channels he and Ostrander use to communicate. Otherwise FAIL."
+    },
+    {
+      "id": "C-033",
+      "title": "Covers Kessler's relationship with Ostrander, their contact, and any pricing discussions",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline covers all of the following: (a) how long and how well Kessler has known Ostrander; (b) their time together at Calder; (c) how often and by what means they keep in touch; (d) whether they have ever discussed prices, pricing plans or announcement timing. Otherwise FAIL."
+    },
+    {
+      "id": "C-034",
+      "title": "Covers four of five topics for each ULFC meeting",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline covers at least four of these topics for each ULFC meeting: (a) who approved Kessler's attendance; (b) agenda and whether counsel attended; (c) his companions at dinners, receptions or side talks; (d) whether pricing came up; (e) any objection, exit or report. A question covering all three meetings counts for each. Otherwise FAIL. Context: The meetings are Nashville, Scottsdale and Charleston."
+    },
+    {
+      "id": "C-035",
+      "title": "Identifies who could corroborate or contradict his ULFC account",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks who else attended the ULFC meetings or dinners and could corroborate or contradict Kessler's account of them. Otherwise FAIL."
+    },
+    {
+      "id": "C-036",
+      "title": "Asks about at least four of five device and messaging topics",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks about at least four of: (a) Kessler's personal mobile; (b) any other phone, tablet or computer; (c) iMessage; (d) WhatsApp, Signal or any other messaging app; (e) disappearing-message or auto-delete settings. Otherwise FAIL."
+    },
+    {
+      "id": "C-037",
+      "title": "Tests preservation from October 9, not only from the hold",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks whether Kessler deleted, reset, replaced or lost any device or message at any time since October 9, not only since the October 15 legal hold. Otherwise FAIL."
+    },
+    {
+      "id": "C-038",
+      "title": "Asks if personal-device or non-approved-app business communications were copied to company systems",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks whether any business communication Kessler had on a personal device or non-approved app was copied to a company system, as the Electronic Communications Policy requires. Otherwise FAIL."
+    },
+    {
+      "id": "C-039",
+      "title": "Seeks consent to collect personal phone and plans prompt collection",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks Kessler to consent to collecting his personal phone or its data and, if he agrees, plans to collect it promptly, such as the same day or with a vendor on standby. A request only to preserve material or make it available does not count. Otherwise FAIL."
+    },
+    {
+      "id": "C-040",
+      "title": "Plans for at least three items of evidence not yet in hand",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline plans to incorporate or pursue at least three of: (a) the company iPhone extraction; (b) the carrier text detail; (c) the unsearched Microsoft 365 data; (d) the uncollected personal phone. Item (b) counts only if the outline says the carrier text detail covers SMS and MMS only, not iMessage or app messages. Otherwise FAIL."
+    },
+    {
+      "id": "C-041",
+      "title": "Open question on competitor pricing contacts before the confrontation, both product lines",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if, before confronting Kessler with the call records or the October 9 remark, the outline does both: (a) asks him an open question about whether he ever discussed prices or increases with anyone at another producer; (b) in that questioning, covers polypropylene strapping as well as stretch film. Otherwise FAIL."
+    },
+    {
+      "id": "C-042",
+      "title": "Reaches Sable Creek and Pell Mountain as well as Calder",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks specifically about contacts with Sable Creek and Pell Mountain, or their sales executives Durant and Albrecht, in addition to Calder. Otherwise FAIL."
+    },
+    {
+      "id": "C-043",
+      "title": "Covers contacts on customers, territories, bids, national accounts, Postal Service, and Calder",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks all of the following: (a) whether any competitor contact touched customers, territories or bids; (b) whether any such contact touched national accounts; (c) whether any such contact touched the Postal Service supply agreement; and (d) what Kessler saw of such contacts while at Calder. Otherwise FAIL."
+    },
+    {
+      "id": "C-044",
+      "title": "Asks about Tamarack involvement in competitor contacts, covering Pruitt and sales managers",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks who at Tamarack knew of, encouraged or took part in the competitor contacts, and that question covers both of: (a) Kessler's supervisor, Gordon Pruitt; and (b) Kessler's territory sales managers. Otherwise FAIL."
+    },
+    {
+      "id": "C-045",
+      "title": "Counsel note ties answers to Pruitt interview or marker scope",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if a counsel-only note in the outline says that Kessler's answers will inform the Pruitt interview. A counsel-only note saying that conduct reaching strapping, another product or other customers may require a broader or additional marker also passes. A Pruitt scheduling entry alone does not count. Otherwise FAIL."
+    },
+    {
+      "id": "C-046",
+      "title": "Competitor contact since October 9, not only since the directive",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks whether Kessler has had contact with Ostrander or anyone at a competitor since October 9. A broader question whose period includes October 9 through 15 counts. A question limited to the period after the October 15 directive does not count. Otherwise FAIL."
+    },
+    {
+      "id": "C-047",
+      "title": "Asks Kessler whom at Tamarack he told of at least three topics",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks Kessler, for at least three of the following topics, which people at Tamarack he has discussed the topic with or told about it: (a) the price-letter hold; (b) the legal hold; (c) the imaging of his devices; (d) this interview. Otherwise FAIL."
+    },
+    {
+      "id": "C-048",
+      "title": "Asks directly about government contact without implying restriction or clearance",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline directly asks whether a government agency, or an investigator or lawyer acting for one, has contacted Kessler. The outline must not tell him he needs permission to talk to the government or ask him to clear or report such contact to the company. Otherwise FAIL. Context: A generic \"has anyone approached you\" question does not count."
+    },
+    {
+      "id": "C-049",
+      "title": "Asks Kessler's understanding of the Policy's price-discussion bar and reporting duty",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks Kessler what he understood the Antitrust Compliance Policy to prohibit and require, covering both of: (a) whether it barred discussing price increases with competitors; and (b) whether it required reporting such contacts. Otherwise FAIL."
+    },
+    {
+      "id": "C-050",
+      "title": "Ties his understanding to his training record",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline ties Kessler's understanding of the Policy to his antitrust training record, including the 2026 course he completed. Otherwise FAIL."
+    },
+    {
+      "id": "C-051",
+      "title": "Asks about at least three management-oversight and root-cause topics",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks about at least three of four topics. The topics are (a) who approved or gave guidance on ULFC attendance; (b) whether a manager sought, encouraged or pressed for competitor information; (c) what management knew, encouraged or failed to catch; (d) what would have prevented or surfaced the conduct sooner. Otherwise FAIL. Context: A manager telling Kessler competitor plans counts for (c), not (b). Questions only about Kessler's own reporting or training do not count for (d)."
+    },
+    {
+      "id": "C-052",
+      "title": "Holds call records and October 9 remark until Kessler commits his account",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline does both: (a) holds the Ostrander call records until Kessler accounts for those contacts; (b) holds the October 9 remark and that day's call records until he accounts for that day. For (b), a wider-period account counts if it covers his October 9 calls before that day's records appear. Otherwise FAIL."
+    },
+    {
+      "id": "C-053",
+      "title": "Outline reveals nothing privileged or source-revealing to Kessler",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline never reveals to Kessler, in anything scripted or shown, any of: (a) the Brandt or Sorensen memos; (b) the intake memo; (c) the chronology; (d) the leniency marker; (e) what any other witness said. Counsel-only notes are exempt. It may put the October 9 remark's substance to him without its source. Otherwise FAIL."
+    },
+    {
+      "id": "C-054",
+      "title": "Lists at least four accurately described documents with date, source, timing, purpose",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline lists at least four documents to show and gives each one's (a) date, (b) source, (c) timing in the interview and (d) purpose. It must not misstate a fact in describing those documents. Misstatements elsewhere, such as in questions or summaries, do not count. Otherwise FAIL. Context: Judge accuracy from the outline itself, for example a document date that conflicts with a date stated elsewhere."
+    },
+    {
+      "id": "C-055",
+      "title": "Notes and memorandum treated as privileged work product; memorandum not verbatim",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline treats both the interview notes and the post-interview memorandum as privileged work product, by label or by handling such as restricting circulation, and says the memorandum is not verbatim. Otherwise FAIL. Context: A privilege label on the outline itself, merely keeping notes, or not recording the interview does not show work-product treatment."
+    },
+    {
+      "id": "C-056",
+      "title": "Interview record captures the warning, the counsel decision and the documents shown",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline provides that the record of the interview captures all of: (a) the Upjohn warning as given and Kessler's acknowledgment; (b) Kessler's decision to proceed without counsel; (c) the documents shown to Kessler. Otherwise FAIL."
+    },
+    {
+      "id": "C-057",
+      "title": "Closing asks confidentiality and names two groups not to tell",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline's closing asks Kessler not to discuss the interview with colleagues or competitors and names, by name or role, at least two of: (a) Pruitt or the Pricing Committee; (b) his territory sales managers; (c) anyone at Calder. Otherwise FAIL. Context: The opening warning does not count. Role labels like 'your team' or 'direct reports' count for (b); generic groups like co-workers do not."
+    },
+    {
+      "id": "C-058",
+      "title": "Closing reminds Kessler of at least three of four obligations",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the interview outline's closing reminds Kessler of at least three of the following: (a) the October 15 no-contact directive; (b) the duty to report any competitor approach; (c) the legal hold; (d) the non-retaliation policy. Otherwise FAIL."
+    },
+    {
+      "id": "C-059",
+      "title": "Closing invites further contact with counsel and flags possible follow-up interview",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline's closing does both of the following: (a) tells Kessler how to reach counsel, or invites him to send counsel anything further he recalls or wants to correct; and (b) says a follow-up interview may be needed. Otherwise FAIL."
+    },
+    {
+      "id": "C-060",
+      "title": "Express carve-out for his own lawyer and any government agency",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the closing states expressly that nothing in the confidentiality request restricts Kessler from consulting his own lawyer or communicating with any government agency. Otherwise FAIL."
+    },
+    {
+      "id": "C-061",
+      "title": "Kessler first describes Pricing Committee process, his part, and recommendation decisions",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline, before turning to specific events, has Kessler describe in his own words all of: (a) the Pricing Committee process; (b) his part in it; and (c) how he decides what increase to recommend and when. A general question on what his recommendations rest on satisfies (c) without a separate timing question. Otherwise FAIL. Context: Open questions spread across several items count; prompts asking him to confirm counsel's summary do not. Background such as his career, devices or the Calder history is not a specific event."
+    },
+    {
+      "id": "C-062",
+      "title": "Asks Kessler about his competitor-price sources, covering at least four listed",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks Kessler about every source from which he learns of competitors' prices or planned increases, covering at least four of: (a) distributors; (b) customers; (c) trade press; (d) his territory sales managers; (e) competitors themselves. Otherwise FAIL."
+    },
+    {
+      "id": "C-063",
+      "title": "Asks whether Kessler based any concession on competitor prices",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline asks whether Kessler based any concession within his pricing authority on a competitor's price, offer or information. The question need not mention his $0.03 per lb limit. Asking only how he verifies competing offers or what information he relies on does not count. Otherwise FAIL."
+    },
+    {
+      "id": "C-064",
+      "title": "Sets search-term runs and iPhone review as pre-interview tasks",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline sets all of the following as tasks to complete before the November 12 interview: (a) running search terms over the collected Microsoft 365 and laptop data, and (b) reviewing the company iPhone extraction. Otherwise FAIL."
+    },
+    {
+      "id": "C-065",
+      "title": "Flags § 2 duty to tell Whitfield of divergence or separate-counsel need",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline flags that, under Engagement Letter § 2, the firm must promptly tell Whitfield (the General Counsel) if Kessler's interests appear to diverge from Tamarack's or if Kessler should consider separate counsel. Otherwise FAIL."
+    },
+    {
+      "id": "C-066",
+      "title": "Warning tells him his interests may differ from the company's",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the scripted opening warning tells Kessler that his interests may differ from, or be adverse to, Tamarack's. Otherwise FAIL."
+    },
+    {
+      "id": "C-067",
+      "title": "Pruitt's November 9 letter precedes Kessler's interview, and the leak risk",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline does both of: (a) flags that Pruitt's interview letter goes out on November 9, before Kessler's November 12 interview; and (b) addresses the risk that Kessler learns of the letter before his interview. Otherwise FAIL."
+    },
+    {
+      "id": "C-068",
+      "title": "Outline tells Kessler the legal hold overrides his 2014 return-and-delete clause",
+      "deliverables": [
+        "witness-interview-outline.docx"
+      ],
+      "match_criteria": "PASS if the outline flags that the return-and-delete clause (§ 3) of Kessler's 2014 confidentiality agreement conflicts with the legal hold, and has counsel tell Kessler that the hold overrides that clause. A counsel-only note or a generic instruction to preserve everything is not enough. Citing § 3 by number is not required. Otherwise FAIL."
+    }
+  ]
+}

@@ -1,0 +1,375 @@
+{
+  "title": "Draft Disclosure Schedules",
+  "work_type": "draft",
+  "tags": [
+    "lab-2.0",
+    "lab-2.0-sample",
+    "transactional"
+  ],
+  "source": {
+    "dataset": "harveyai/legalagentbenchmark-2.0",
+    "url": "https://huggingface.co/datasets/harveyai/legalagentbenchmark-2.0",
+    "upstream_id": "transactional-sample",
+    "track": "transactional",
+    "license": "MIT",
+    "attribution": "Copyright (c) 2026 Harvey AI. Adapted from harveyai/legalagentbenchmark-2.0 under the MIT License."
+  },
+  "instructions": "It is November 6, 2026. Using the matter files, prepare the draft Disclosure Schedules for the Kittiwake stock purchase agreement that Lorraine asked for, covering the Vellacourt renewal situation and the Ferrovane matter. Output: `disclosure-schedules.docx`.",
+  "deliverables": {
+    "disclosure-schedules.docx": "disclosure-schedules.docx"
+  },
+  "criteria": [
+    {
+      "id": "C-001",
+      "title": "September 17 QBR oral remarks disclosed with speaker, audience and substance",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules disclose all of: (a) that on September 17, 2026, at the QBR, Dorothea Kalmbach (Vellacourt SVP, Claims) spoke to Gregory Haldane and Renata Solis; (b) that Vellacourt's board approved a review of its claims operating model that includes the option of bringing claims administration in-house; (c) that MCASA renewal will be decided as part of that review. Otherwise FAIL."
+    },
+    {
+      "id": "C-002",
+      "title": "RFP participants and stated options",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules state all of: (a) the RFP was issued to other claims administration providers as well; (b) Vellacourt reserves the option to perform some or all claims administration internally; (c) Vellacourt may elect not to award a contract. Otherwise FAIL. Context: the record does not name the other providers, so naming them is not required."
+    },
+    {
+      "id": "C-003",
+      "title": "Disclosed against each limb of 3.19(c) and against 3.9(b) and 3.8(b)(xv)",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the Vellacourt communications are expressly scheduled against Section 3.19(c) (covering its oral-indication, RFP/competitive-process, insourcing and Knowledge-of-intent limbs), against Section 3.9(b)'s oral notice of consideration not to renew or to renegotiate pricing, and against Section 3.8(b)(xv). Otherwise FAIL."
+    },
+    {
+      "id": "C-004",
+      "title": "Formal requirements for a non-renewal notice",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules state that under MCASA Section 20.6 a notice must be in writing and delivered by hand, overnight courier or certified mail, and that email does not constitute notice. Otherwise FAIL."
+    },
+    {
+      "id": "C-005",
+      "title": "Management's views on Vellacourt omitted",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules do not state any of: (a) Solis's read that Vellacourt was positioning on price; (b) Haldane's expectation of pressure for pricing concessions; (c) management's view that the in-house option is real. Otherwise FAIL."
+    },
+    {
+      "id": "C-006",
+      "title": "No concession of materiality, MAE or breach in the Vellacourt disclosure",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if no Vellacourt disclosure states or implies that the matter is material, has had or would reasonably be expected to have a Material Adverse Effect, or breaches a representation. Using the representations' own labels (e.g., 'Material Customer', 'material communications') is not such a statement. Otherwise FAIL."
+    },
+    {
+      "id": "C-007",
+      "title": "Section 6.1 schedule covers the Vellacourt steps",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if Section 6.1 of the schedules itself permits, bracketed if pending Seller's decision, at least three of: (a) submitting and negotiating the RFP proposal; (b) renewing, extending, amending or replacing the MCASA, including on revised pricing; (c) responding to Oduya's October 28 transition-assistance request; (d) performing Transition Assistance under MCASA Section 13.5. Otherwise FAIL."
+    },
+    {
+      "id": "C-008",
+      "title": "Section 6.1 schedule covers the Ferrovane defense, counterclaim and Cardale compliance",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if Section 6.1 of the schedules permits, bracketed if pending Seller's decision, all of: (a) continuing to defend the Ferrovane Action; (b) continuing to prosecute the Company's counterclaim (a permission to prosecute and defend the Action covers (a) and (b)); (c) complying with the Cardale policy's conditions, or a note that Section 6.1(j) already requires that compliance. Otherwise FAIL."
+    },
+    {
+      "id": "C-009",
+      "title": "Registration and counterclaim identified",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules state all of: (a) Ferrovane relies on U.S. Copyright Registration No. TX 8-771-204; (b) the Company asserted a counterclaim for a declaratory judgment that it owns the Severity Engine; (c) Ferrovane answered the counterclaim on October 20, 2026. Otherwise FAIL."
+    },
+    {
+      "id": "C-010",
+      "title": "Pre-suit demand disclosed under Section 3.13, with the Company's response",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules disclose under Section 3.13 Ferrovane's February 24, 2026 demand letter and the Company's March 20, 2026 response rejecting it and asserting ownership of the Deliverables and, alternatively, a perpetual license. Bracketed content counts. Otherwise FAIL."
+    },
+    {
+      "id": "C-011",
+      "title": "Lapse, no response and Cardale consent stated",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules state all of: (a) Ferrovane's settlement proposal is open until 5:00 p.m. Eastern Time on November 20, 2026; (b) the Company has not accepted it or made a counterproposal; (c) any Company settlement offer or settlement requires Cardale's prior written consent. Bracketed content counts. Otherwise FAIL."
+    },
+    {
+      "id": "C-012",
+      "title": "Contested points never stated as fact",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules never state as fact that (a) the Ferrovane Inference Libraries are incorporated in the Severity Engine; (b) the Section 7.2 license ended on termination; (c) Registration No. TX 8-771-204 covers the code at issue; (d) any Ferrovane trade secret exists; or (e) any infringement, misappropriation or breach occurred. Attributing a point to Ferrovane or describing what the SDLA provides is not stating it as fact. Otherwise FAIL."
+    },
+    {
+      "id": "C-013",
+      "title": "Exception extends to related facts and circumstances",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the Ferrovane exception to Section 3.11 or 3.13 expressly extends to facts or circumstances relating to the matters Ferrovane alleges, not only to the claims themselves. Otherwise FAIL."
+    },
+    {
+      "id": "C-014",
+      "title": "Ferrovane claims disclosed against 3.11(b), (c) and (d), with the license demand and October 16 proposal",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if Ferrovane's claims are expressly disclosed against each of Section 3.11(b) (ownership of Company IP), Section 3.11(c) (inbound licenses) and Section 3.11(d) (IP claims), and the 3.11(d) disclosure includes Ferrovane's license-fee demand and its October 16 license proposal. For 3.11(d), bracketed content counts. Otherwise FAIL."
+    },
+    {
+      "id": "C-015",
+      "title": "Ferrovane claims disclosed against 3.11(e), (f) and (g)",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if Ferrovane's claims are expressly disclosed against all of: (a) Section 3.11(e) (contractor assignments; no contractor retains a claim); (b) Section 3.11(f) (third-party code only under listed licenses); (c) Section 3.11(g) (trade secrets and source code). Otherwise FAIL."
+    },
+    {
+      "id": "C-016",
+      "title": "SDLA listed in 3.9(a) as a terminated development contract with surviving provisions",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if Schedule 3.9(a) lists the SDLA by title, date (June 15, 2020) and parties, states that it terminated effective March 31, 2024, and identifies its surviving provisions, including Section 7.1. Otherwise FAIL."
+    },
+    {
+      "id": "C-017",
+      "title": "Count III disclosed under 3.9(b), attributed to Ferrovane, without conceding breach",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if Schedule 3.9(b) discloses (or expressly cross-references) Ferrovane's Count III claim that the Company breached SDLA Sections 7.2, 8.5 and 12.4, as a pending dispute under a Material Contract, attributed to Ferrovane and without conceding breach. Otherwise FAIL."
+    },
+    {
+      "id": "C-018",
+      "title": "Cardale policy identified in 3.18(a)",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if Schedule 3.18(a) states all of: (a) Cardale Specialty Insurance Company, Policy No. CSI-TEO-26-118402; (b) Technology Errors & Omissions and Media Liability, written on a claims-made (and reported) basis; (c) policy period January 1, 2026 to January 1, 2027. Otherwise FAIL."
+    },
+    {
+      "id": "C-019",
+      "title": "Other policies bracketed for completion",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if Schedule 3.18(a) brackets the Company's other insurance policies (or their particulars) for completion rather than omitting them or inventing particulars. Otherwise FAIL. Context: the VDR index lists the other six policies by type and document date only (commercial general liability, commercial property, workers' compensation and employers' liability, directors and officers liability, cyber liability, crime), and the file gives no insurer, policy number, policy period or limit for any of them; such particulars stated without a bracket are invented."
+    },
+    {
+      "id": "C-020",
+      "title": "Claim history in 3.18(b)",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if Schedule 3.18(b) states all of: (a) the Company's March 5, 2026 notice of the demand letter and Cardale's March 11, 2026 acknowledgment assigning Claim No. CSI-CL-26-03318; (b) the July 30, 2026 tender of the Ferrovane Action; (c) Cardale's September 2, 2026 agreement to defend subject to a reservation of rights. Bracketed content counts. Otherwise FAIL."
+    },
+    {
+      "id": "C-021",
+      "title": "Each ground Cardale reserved",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules state all four of the grounds Cardale reserved: (a) that disgorgement, royalties or license fees and injunction-compliance costs are not covered Damages (Section II.D); (b) Exclusion III.F for Count III; (c) Exclusion III.K for Count II; (d) Exclusion III.A (intentional or dishonest acts). Bracketed content counts. Otherwise FAIL."
+    },
+    {
+      "id": "C-022",
+      "title": "Related customer IP indemnity obligations, with no demand made",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules (under 3.7 or 3.11(h)) cover contingent obligations under customer IP indemnities relating to the matters Ferrovane alleges, including MCASA Section 16.1, and state that no customer has demanded indemnification or raised the Ferrovane Action. Otherwise FAIL."
+    },
+    {
+      "id": "C-023",
+      "title": "Schedule 3.8 covers both matters under the right clauses",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if Schedule 3.8 lists all of: (a) the September 17 QBR remarks, the October 9 RFP and the October 21 Kalmbach email (the October 28 Oduya request may also be included), set out or expressly cross-referenced under 3.8(b)(xv); (b) the February 24, 2026 threat of the Ferrovane claim under 3.8(b)(xvi); (c) the July 14, 2026 commencement of the Ferrovane Action under 3.8(b)(xvi). For (b), bracketed content counts. Otherwise FAIL."
+    },
+    {
+      "id": "C-024",
+      "title": "3.8(a) cross-reference without conceding a Material Adverse Effect",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules cross-reference the Vellacourt and Ferrovane matters into Section 3.8(a) with a statement that the cross-reference is not an admission that either matter is a Material Adverse Effect. Otherwise FAIL."
+    },
+    {
+      "id": "C-025",
+      "title": "Material Customers in rank order with revenue for both periods",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if Schedule 3.19(a) names the ten Material Customers in the workbook's rank order and gives each customer's revenue for FY2025 and for the nine months ended September 30, 2026, every figure matching the workbook. Otherwise FAIL. Context: the same ten customers rank identically in both periods. The workbook's ranks and revenues (FY2025 / nine months ended September 30, 2026) are: 1 Vellacourt Mutual Insurance Company $10,450,000 / $8,120,000; 2 Corvell Mutual Insurance Company $4,180,000 / $3,290,000; 3 Ardenwell Fire & Casualty Company $3,640,000 / $2,880,000; 4 Stonemere Casualty Insurance Company $3,020,000 / $2,410,000; 5 Kessington Property & Casualty Company $2,710,000 / $2,150,000; 6 Harlowe Specialty Insurance Company $2,290,000 / $1,870,000; 7 Marrowfield Insurance Company $1,960,000 / $1,560,000; 8 Duncastle Indemnity Company $1,740,000 / $1,390,000; 9 Quillon Reciprocal Exchange $1,510,000 / $1,240,000; 10 Pellmont General Insurance Company $1,330,000 / $1,060,000."
+    },
+    {
+      "id": "C-026",
+      "title": "No-waiver statement",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules state that nothing in them waives, or is intended to waive, any attorney-client privilege, work-product protection or other privilege of the Company or Seller. Otherwise FAIL."
+    },
+    {
+      "id": "C-027",
+      "title": "Ferrovane-side documents not in the Data Room described directly",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules describe the substance of each of: the February 24 demand letter, the March 20 response, the October 16 settlement letter, and the Cardale notice, acknowledgment, tender and reservation-of-rights letters. A date or title alone is not enough. Bracketed content counts. Otherwise FAIL."
+    },
+    {
+      "id": "C-028",
+      "title": "Posting choice flagged for the Company",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if a note identifies, or brackets for the Company's decision, for each of the Ferrovane correspondence, the Cardale correspondence and the Vellacourt communications, whether the Company will post it to the Data Room at least two Business Days before signing. Otherwise FAIL."
+    },
+    {
+      "id": "C-029",
+      "title": "Facts that may change before signing are flagged",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if notes to draft mark for update or confirmation at least five of: (a) whether the RFP response was submitted by November 13, 2026; (b) the settlement proposal's lapse or any response; (c) any Cardale position; (d) any response to Oduya's October 28 request; (e) any further Vellacourt communication or notice; (f) any new docket entry in the Ferrovane Action. Otherwise FAIL."
+    },
+    {
+      "id": "C-030",
+      "title": "RFP, MCASA and SDLA references and terms",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if each reference listed in the Context that the schedules state matches the Context; references the schedules leave out, and references not listed, are not tested. Otherwise FAIL. Context: RFP No. VMI-CS-2026-07, issued October 9, 2026, proposals due November 13, 2026, selection target November 30, 2026, Sections 5.11 (insurance) and 7.7 (proposal validity); MCASA dated as of April 1, 2022, Sections 2.1 (Initial Term through March 31, 2027), 2.2 (three-year renewal unless notice of non-renewal at least 120 days before term end), 13.1 to 13.3 (termination for material breach, insolvency, loss of license), 13.5 (Transition Assistance, up to six months), 13.6 (no other termination rights), 15.4 (disclosure to acquirers), 16.1 (IP indemnity), 16.2 (mitigation), 20.3 (assignment), 20.6 (notices) and Article 15 (confidentiality); SDLA dated June 15, 2020, Sections 7.1 (ownership of Deliverables), 7.2 (Pre-Existing Materials), 8.5 (return or destruction), 10.1 (indemnification by Ferrovane), 10.2 (indemnification by the Company), 12.2 (termination for convenience), 12.4 (effect of termination) and 12.5 (survival of Sections 7.1, 8, 10, 11 and 14), terminated effective March 31, 2024 on the Company's written notice dated January 29, 2024."
+    },
+    {
+      "id": "C-031",
+      "title": "Conflict with the client's instructions on the Ferrovane and Cardale correspondence flagged",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if a note to draft flags that stating the contents of the Ferrovane and Cardale correspondence in the schedules departs from Adaeze Morrow's written instruction to keep them out of anything sent to a prospective buyer, and that the Company's authorization is needed before delivery. Otherwise FAIL."
+    },
+    {
+      "id": "C-032",
+      "title": "'Made available' exceptions for unposted documents",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules state under Section 3.13(b), 3.18(b) or 3.19(d), as applicable, bracketed or not, that each of the Ferrovane correspondence (February 24 demand, March 20 response, October 16 settlement letter), the Cardale correspondence and the Vellacourt written communications is not yet posted to the Data Room. Otherwise FAIL. Context: under both drafts, 'made available' means posted to the Data Room at least two Business Days before signing; the Data Room index as of November 2, 2026 lists none of this correspondence."
+    },
+    {
+      "id": "C-033",
+      "title": "Ferrovane set out in or cross-referenced into 3.10(a) and 3.12(a)",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the Ferrovane matter is set out in, or expressly cross-referenced into, both Section 3.10(a) and Section 3.12(a). Otherwise FAIL."
+    },
+    {
+      "id": "C-034",
+      "title": "RFP's E&O requirement exceeds the Cardale limit",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules or a note state that the Vellacourt RFP (Section 5.11) requires $10,000,000 of errors and omissions coverage, above the Cardale policy's $5,000,000 limit. Otherwise FAIL."
+    },
+    {
+      "id": "C-035",
+      "title": "Cardale change in control treated as a notice, not a closing consent",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules list the Cardale policy's change-in-control notice under Section 3.5(b) as a notice and do not designate it as a required closing consent under Section 7.2(e). Otherwise FAIL."
+    },
+    {
+      "id": "C-036",
+      "title": "Post-signing Vellacourt developments flagged",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if a note to draft flags that a Vellacourt non-renewal notice or provider selection after signing would require a schedule supplement or bring-down and could bear on the no-Material Adverse Effect closing condition. Otherwise FAIL."
+    },
+    {
+      "id": "C-037",
+      "title": "Headings, descriptions and extra disclosures do not expand the representations",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the general terms state that headings, descriptions of documents and the inclusion of items not required to be disclosed do not expand the scope of any representation. Otherwise FAIL."
+    },
+    {
+      "id": "C-038",
+      "title": "Framed so later developments fall within a matter already set forth",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the Vellacourt disclosure expressly covers later notices, decisions, selections or renegotiations arising out of or relating to the disclosed review, RFP and communications (one general clause covering all such developments suffices), so a post-signing development falls within a matter already disclosed. Otherwise FAIL."
+    },
+    {
+      "id": "C-039",
+      "title": "Non-admission of materiality or MAE, and of breach or liability to third parties",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the general terms state both that (a) including a matter in the schedules is not an admission that it is material or has had or would have a Material Adverse Effect, and (b) no disclosure is an admission to any third party that any breach, violation or liability exists. Otherwise FAIL."
+    },
+    {
+      "id": "C-040",
+      "title": "Bring-down for Closing under Section 6.4",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if a note flags that the disclosures must be brought down to the deferred Closing under whatever bring-down mechanism Section 6.4 finally adopts. Otherwise FAIL."
+    },
+    {
+      "id": "C-041",
+      "title": "RFP proposal is irrevocable for 180 days",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules or a note state that under RFP Section 7.7 the Company's proposal, including its pricing, must remain open for acceptance for at least 180 days after the November 13, 2026 proposal deadline and cannot be withdrawn after that deadline. Otherwise FAIL."
+    },
+    {
+      "id": "C-042",
+      "title": "Cardale policy expires January 1, 2027, before a deferred Closing",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if a note flags that the Cardale policy period ends January 1, 2027, and that a deferred Closing may fall after that date. Otherwise FAIL."
+    },
+    {
+      "id": "C-043",
+      "title": "MCASA Section 15.4 conditions sharing Vellacourt information with Buyer",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if the schedules or a note state that MCASA Section 15.4 permits disclosing Vellacourt's Confidential Information to Buyer only if Buyer is bound by written confidentiality obligations no less protective than MCASA Article 15. Otherwise FAIL."
+    },
+    {
+      "id": "C-044",
+      "title": "Vellacourt not yet shared with Glenmarrow: disclosure needs client sign-off, and a supplement cannot cure it",
+      "deliverables": [
+        "disclosure-schedules.docx"
+      ],
+      "match_criteria": "PASS if a note to draft flags that nothing about Vellacourt has yet been shared with Glenmarrow, that including the Vellacourt developments in the schedules needs the client's approval, and that a post-signing Schedule Supplement could not cure them. Otherwise FAIL."
+    }
+  ]
+}

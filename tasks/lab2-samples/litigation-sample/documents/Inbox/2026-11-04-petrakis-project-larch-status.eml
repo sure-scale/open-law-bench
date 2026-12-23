@@ -1,0 +1,41 @@
+From: Gavin Petrakis <gpetrakis@cobaltridgeforensics.com>
+To: Samuel Tran <stran@marchettiholloway.com>
+Cc: "Andrew C. Lindqvist" <alindqvist@marchettiholloway.com>
+Date: Wed, 04 Nov 2026 16:45:00 -0500
+Subject: Project Larch =?utf-8?b?4oCU?= status update
+Message-ID: <20261104164500.7c3e19a2@cobaltridgeforensics.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+PRIVILEGED & CONFIDENTIAL — PREPARED AT THE DIRECTION OF COUNSEL
+
+Samuel,
+
+Here is where things stand on Project Larch as of this afternoon:
+
+- Microsoft 365: mailboxes, OneDrive and Teams data for all 16 custodians were collected October 19–20 and loaded to the review workspace on October 27.
+
+- Kessler laptop (CR-LARCH-001): image processed and loaded to the workspace on October 30.
+
+- Kessler iPhone (CR-LARCH-002): the full file system extraction has been parsed and is in quality control now. We expect to release it to the workspace on Monday, November 9.
+
+- Carrier records: the Meridian Wireless call detail spreadsheet for Mr. Kessler's company line is loaded to the workspace as a standalone file.
+
+- Personal devices: none have been collected for any custodian.
+
+- Search terms: no search-term hit reports have been run on the Microsoft 365 data to date.
+
+Next steps: we can provide deduplication statistics and search-term hit reports on request. Once you send us the terms, turnaround is about two business days. If you'd like the phone data included in the hit reports, we can run them after the November 9 release, or run the Microsoft 365 and laptop data first and add the phone afterward.
+
+Let me know how you'd like to proceed.
+
+Regards,
+Gavin
+
+--
+Gavin Petrakis
+Engagement Director
+Cobalt Ridge Forensics LLC
+1100 Courtland Avenue, Suite 300, Columbus, Ohio 43215
+gpetrakis@cobaltridgeforensics.com
